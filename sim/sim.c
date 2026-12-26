@@ -13,9 +13,16 @@ static unsigned shot, level = 99;
 static int64_t skipped;
 
 const char *hal_init(void (*status)(const char *)) { (void)status; return NULL; }
-const char *hal_version(void) { return "1.1.0"; }
+const char *hal_version(void) { return "1.1.1"; }
 void hal_trace(const char *step) { (void)step; }
 void hal_present(int y, int rows, const uint16_t *pixels) { memcpy(screen[y], pixels, rows * LCD_W * 2); }
+void hal_sound_play(const int16_t *samples, unsigned count) {
+    long loud = 0;                              // reads them all, so a bad pointer shows
+    for (unsigned i = 0; i < count; i++) loud += abs(samples[i]);
+    if (getenv("SOUNDS")) printf("sound %u samples, average %ld\n", count, loud / count);
+}
+void hal_sound_stop(void) {}
+void hal_sound_volume(unsigned l) { if (getenv("SOUNDS")) printf("volume %u\n", l); }
 void hal_typing(bool on) { (void)on; }
 void hal_backlight(unsigned l) { if (l != level) printf("backlight %u\n", level = l); }
 int hal_battery(void) { return 82; }

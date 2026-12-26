@@ -1,10 +1,9 @@
 # SG-NightReader
 
+![SG-NightReader: your EPUB library, made for the dark](docs/images/cover.png)
+
 EPUB reader firmware for the M5Stack Cardputer ADV, made for reading in the dark.
-
-![Home, choosing a theme, home in the Pikuu theme, the Books menu, settings and a page](docs/images/screens.png)
-
-*Screens from the PC simulator.*
+[All screens](#screens) | [Install](#install) | [Keys](#keys) | [M5Burner page](https://burner.m5stack.com/9KSCH5)
 
 ## Features
 
@@ -14,9 +13,10 @@ EPUB reader firmware for the M5Stack Cardputer ADV, made for reading in the dark
   folders, and move books into categories or series, on the device.
 - **Recent:** your last three books past 1%, with pins.
 - **Stats:** time, pages and progress for every book and series, and roughly how long is left.
-- **Themes:** six presets with their own backgrounds, or your own colours for the page and the menus with
-  a picture from the card.
-- **Settings:** ten brightness levels, four text sizes, grid or list, and a screen-off timer.
+- **Themes:** six presets (Kookie, Pikuu, Argo, Zen, Neo and Retro) with their own backgrounds, or your
+  own colours for the page and the menus. Each can show one of 24 built-in pictures instead, or a picture from the card.
+- **Key sounds:** a water droplet, a soft ting or your own `.wav`, in the menus, while reading, both or off.
+- **Settings:** ten brightness levels, four text sizes, and a screen-off timer.
 - Remembers your place in every book, and up to 50 bookmarks per book.
 - Jumps by percentage or section, and shows JPEG, PNG and SVG pictures.
 
@@ -44,7 +44,8 @@ The first start asks for your books folder. Any layout works, but this one gives
       Sci-Fi/               a category: holds books and series
 
 Categories are ordinary folders that you mark as such, under **Books > Categories**. For your own background,
-pick any `.jpg` or `.png` on the card in **Settings > Theme > Custom > Picture**.
+pick any `.jpg` or `.png` on the card in **Settings > Theme > Picture**, in the **Picture** row.
+For your own key sound, pick a `.wav` in **Settings > Sound**. Its first second is used.
 
 ## Keys
 
@@ -58,16 +59,21 @@ pick any `.jpg` or `.png` on the card in **Settings > Theme > Custom > Picture**
 | B | Add or remove a bookmark | |
 | V | | Books: grid or list |
 | Tab | Menu | Options for the selected book, folder or category |
-| Del | Return to where the last jump started | Remove the selected bookmark or picture |
+| Del | Return to where the last jump started | Remove the selected bookmark, picture or sound |
 | Esc | Close the book | Back |
 
 The arrows are the `; , . /` keys; Fn is only needed for them while typing a name.
 Aa gives capitals.
 
+## Screens
+
+![Every screen: library, reading and stats, themes, and settings](docs/images/screens.png)
+
+*From the PC simulator, with made-up covers.*
+
 ## Status
 
-1.1.0 brings the new interface. It passes the simulator tests, and the same code passed on an emulated chip,
-but it is not yet confirmed on a Cardputer ADV. See the [changelog](docs/CHANGELOG.md).
+1.1.1 works on a Cardputer ADV. See the [changelog](docs/CHANGELOG.md).
 
 ## Build
 
@@ -86,7 +92,7 @@ USB install, and testing on a PC or an emulated chip.
 | `main/hal/` | Everything that touches the hardware |
 | `main/epub/` | EPUB and image decoding, from cardputer-adv-pocketjs |
 | `sim/` | PC simulator, page-layout check and chip emulator |
-| `tools/` | Generators for the font and the preset backgrounds, and the screenshot sheet |
+| `tools/` | Generators for the font, the backgrounds and the key sounds, and the screenshot sheet |
 
 [docs/CONTEXT.md](docs/CONTEXT.md) explains how it works and why.
 
@@ -95,6 +101,7 @@ USB install, and testing on a PC or an emulated chip.
 The EPUB engine and board details come from
 [cardputer-adv-pocketjs](https://github.com/dj-oyu/cardputer-adv-pocketjs) by dj-oyu (MIT).
 SVG drawing uses [NanoSVG](https://github.com/memononen/nanosvg) by Mikko Mononen (zlib).
+The sound chip's settings come from [M5Unified](https://github.com/m5stack/M5Unified) by M5Stack (MIT).
 The font is Shinonome (public domain). Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Licence

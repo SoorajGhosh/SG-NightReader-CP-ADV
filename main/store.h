@@ -2,6 +2,8 @@
 // Settings and per-book places, kept on the SD card in /.nightreader so they
 // survive reinstalling the firmware.
 #include "book.h"
+#include "picture.h"
+#include "sound.h"
 
 enum { MAX_MARKS = 50, MARK_TEXT = 40, PATH_CAP_MAX = 320, MAX_CATEGORIES = 16, FOLDER_NAME = 32 };
 
@@ -20,14 +22,18 @@ typedef struct {
 } book_state_t;
 
 enum { PICTURE_APP = 1, PICTURE_PAGE = 2 };         // where the background picture shows; 3 = both, 0 = nowhere
+enum { SOUND_APP = 1, SOUND_PAGE = 2, VOLUMES = 10 };       // where keys sound, in the same way
 
 // Kept as text in settings.txt, one name=value per line. Paths start at the card's root.
 typedef struct {
     uint8_t brightness, text_size, screen_off;
     uint8_t theme;                      // a preset of theme.h, or THEME_CUSTOM for the next two lines and `picture`
     uint8_t page_paper, page_ink, app_paper, app_ink;       // indexes into theme.h
-    char picture[96];                   // one of /.nightreader/pictures, without ".raw"; empty = none
+    char picture[PICTURE_NAME];         // of the custom theme, a name of picture.h; empty = none
+    char theme_picture[PRESET_COUNT][PICTURE_NAME];     // chosen instead of a preset's own; empty = its own
     uint8_t picture_on, picture_strength;
+    char sound[SOUND_NAME];             // a name of sound.h
+    uint8_t sound_on, sound_volume;
     bool grid;
     char books[PATH_CAP_MAX];           // the main books folder, empty until chosen
     char last[PATH_CAP_MAX];            // the book to resume

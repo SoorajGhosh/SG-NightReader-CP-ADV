@@ -2,11 +2,12 @@
 #include "screens.h"
 #include <string.h>
 
-typedef enum { SET_BRIGHTNESS, SET_TEXT, SET_THEME, SET_VIEW, SET_SCREEN_OFF, SET_RESET, SET_ABOUT, SET_COUNT } setting_t;
-enum { TOP_ROW = 4 };
+typedef enum { SET_BRIGHTNESS, SET_TEXT, SET_THEME, SET_VIEW, SET_SOUND, SET_SCREEN_OFF, SET_RESET, SET_ABOUT, SET_COUNT } setting_t;
+enum { COLUMNS = 4 };
 
 static const uint8_t text_sizes[] = {100, 125, 150, 200};
 static const char *const screen_off[] = {"1 min", "2 min", "5 min", "10 min", "Never"};
+static const char *const sounds_in[] = {"Off", "Menus", "Reading", "Both"};
 static const char *const views[] = {"Grid", "List"};
 static unsigned cursor;
 static uint8_t before;                  // what Esc in a window goes back to
@@ -16,7 +17,8 @@ static uint8_t before;                  // what Esc in a window goes back to
 static void settings_draw(const colors_t *c) {
     static const struct { icon_t icon; const char *label, *title; } items[SET_COUNT] = {
         {ICON_LIGHT, "Light", "Brightness"}, {ICON_TEXT, "Text", "Text size"}, {ICON_THEME, "Theme", "Theme"},
-        {ICON_GRID, "View", "Book view"}, {ICON_SLEEP, "Sleep", "Screen off after"},
+        {ICON_GRID, "View", "Book view"},
+        {ICON_SOUND, "Sound", "Key sounds"}, {ICON_SLEEP, "Sleep", "Screen off after"},
         {ICON_RESET, "Reset", "Reset settings"}, {ICON_INFO, "About", "About"}};
     const settings_t *s = &ui.settings;
     char title[40], light[12], text[8];
@@ -25,11 +27,11 @@ static void settings_draw(const colors_t *c) {
     snprintf(text, sizeof(text), "%u%%", text_sizes[s->text_size]);
     const char *const values[SET_COUNT] = {
         light, text, s->theme < PRESET_COUNT ? presets[s->theme].name : "Custom", views[!s->grid],
-        screen_off[s->screen_off], "All", hal_version()};
+        sounds_in[s->sound_on], screen_off[s->screen_off], "All", hal_version()};
     draw_header(title, NULL, c);
     for (unsigned i = 0; i < SET_COUNT; i++) {
-        const int x = i < TOP_ROW ? 6 + i * 58 : 35 + (i - TOP_ROW) * 58;
-        draw_button(x, i < TOP_ROW ? 17 : 69, 54, 51, items[i].icon, 2, items[i].label, values[i], i == cursor, c);
+        const int x = 6 + i % COLUMNS * 58, y = 17 + i / COLUMNS * 52;
+        draw_button(x, y, 54, 51, items[i].icon, 2, items[i].label, values[i], i == cursor, c);
     }
     draw_hint("Arrows move  Enter change  Esc home", c);
 }
@@ -103,6 +105,7 @@ static void reset(unsigned item) {
     ui.settings = fresh;
     hal_backlight(fresh.brightness);
     ui_theme_changed();
+    ui_sound_changed();
     ui_toast("Settings reset");
 }
 
@@ -118,6 +121,7 @@ static void change(void) {
         case SET_TEXT:
             before = ui.settings.text_size;
             return ui_open(&text_screen);
+        case SET_SOUND: return ui_open(&sound_screen);
         case SET_THEME: return ui_open(&theme_screen);
         case SET_VIEW:
             popup_open("Book view", NULL, NULL, views, COUNT(views), choose_view);
@@ -125,7 +129,7 @@ static void change(void) {
         case SET_SCREEN_OFF:
             popup_open("Screen off after", NULL, NULL, screen_off, COUNT(screen_off), choose_screen_off);
             return popup_now(ui.settings.screen_off);
-        case SET_RESET: return popup_open("Reset settings?", "Books, places, stats and", "pictures are kept.", sure, 2, reset);
+        case SET_RESET: return popup_open("Reset settings?", "Books, places, stats, your", "pictures and sounds are kept.", sure, 2, reset);
         default:
             snprintf(version, sizeof(version), "Version %s", hal_version());
             popup_open("SG-NightReader", version, "For reading in the dark.", close, 1, nothing);
@@ -133,13 +137,9 @@ static void change(void) {
 }
 
 static void settings_key(hal_key_t key) {
-    static const uint8_t below[TOP_ROW] = {4, 5, 5, 6}, above[] = {0, 1, 3};
     if (key.code == KEY_BACK) return ui_back();
     if (key.code == KEY_ENTER) return change();
-    if (key.code == KEY_DOWN && cursor < TOP_ROW) cursor = below[cursor];
-    else if (key.code == KEY_UP && cursor >= TOP_ROW) cursor = above[cursor - TOP_ROW];
-    else if (key_step(key)) cursor = moved_in_grid(cursor, SET_COUNT, SET_COUNT, key.code);
-    ui.dirty = true;
+    cursor = moved_in_grid(cursor, SET_COUNT, COLUMNS, key.code);
 }
 
 const screen_t settings_screen = {.draw = settings_draw, .key = settings_key};

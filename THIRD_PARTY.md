@@ -3,6 +3,7 @@
 | Part | Where | Author | Licence |
 |---|---|---|---|
 | [cardputer-adv-pocketjs](https://github.com/dj-oyu/cardputer-adv-pocketjs) | `main/epub/`, `tools/make_jpfont.py`; pins and startup sequence in `main/hal/board.c` | dj-oyu | [MIT](third_party/LICENSE-cardputer-adv-pocketjs.txt) |
+| [M5Unified](https://github.com/m5stack/M5Unified) | Sound chip registers in `main/hal/board.c` | M5Stack | [MIT](third_party/LICENSE-M5Unified.txt) |
 | [NanoSVG](https://github.com/memononen/nanosvg) | `third_party/nanosvg/` | Mikko Mononen | [zlib](third_party/nanosvg/LICENSE.txt) |
 | Shinonome 0.9.11 font | `main/font_latin.h` | /efont/ Electronic Font Open Laboratory | Public domain |
 

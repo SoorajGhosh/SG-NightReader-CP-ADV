@@ -123,6 +123,7 @@ typedef struct { const char *name; size_t offset; uint8_t low, high; } number_t;
 static const number_t numbers[] = {
     NUMBER(brightness, 1, BRIGHTNESS_LEVELS), NUMBER(text_size, 0, 3), NUMBER(screen_off, 0, 4),
     NUMBER(grid, 0, 1), NUMBER(picture_on, 0, 3), NUMBER(picture_strength, 10, 100),
+    NUMBER(sound_on, 0, 3), NUMBER(sound_volume, 1, VOLUMES),
 };
 typedef struct { const char *name; size_t offset; const swatch_t *choices; unsigned count; } color_t;
 static const color_t color_fields[] = {
@@ -133,11 +134,13 @@ static const color_t color_fields[] = {
 };
 typedef struct { const char *name; size_t offset, size; } text_t;
 #define TEXT(field) {#field, offsetof(settings_t, field), sizeof(((settings_t *)0)->field)}
-static const text_t texts[] = {TEXT(books), TEXT(last), TEXT(picture)};
+static const text_t texts[] = {TEXT(books), TEXT(last), TEXT(picture), TEXT(sound)};
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 void store_defaults(settings_t *settings) {
-    *settings = (settings_t){.brightness = 6, .screen_off = 2, .grid = true, .picture_on = PICTURE_APP, .picture_strength = 40};
+    *settings = (settings_t){.brightness = 6, .screen_off = 2, .grid = true, .picture_on = PICTURE_APP, .picture_strength = 40,
+                             .sound_on = SOUND_APP, .sound_volume = 5};
+    strcpy(settings->sound, builtin_sounds[0]);
 }
 
 int store_category(const settings_t *settings, const char *name) {
@@ -160,8 +163,11 @@ static void parse_setting(settings_t *settings, const char *name, const char *va
         if (!strcmp(name, texts[i].name)) snprintf((char *)base + texts[i].offset, texts[i].size, "%s", value);
     if (!strcmp(name, "theme")) {
         settings->theme = THEME_CUSTOM;
-        for (unsigned i = 0; i < PRESET_COUNT; i++) if (!strcmp(value, presets[i].name)) settings->theme = i;
+        for (unsigned i = 0; i < PRESET_COUNT; i++) if (!strcmp(value, presets[i].key)) settings->theme = i;
     }
+    for (unsigned i = 0; i < PRESET_COUNT; i++)
+        if (!strncmp(name, "picture_", 8) && !strcmp(name + 8, presets[i].key))
+            snprintf(settings->theme_picture[i], PICTURE_NAME, "%s", value);
     if (!strcmp(name, "category") && *value && strlen(value) < FOLDER_NAME &&
         settings->categories < MAX_CATEGORIES && store_category(settings, value) < 0)
         strcpy(settings->category[settings->categories++], value);
@@ -230,7 +236,9 @@ bool store_save_settings(const settings_t *settings) {
     if (!file) return false;
     const uint8_t *base = (const uint8_t *)settings;
     for (unsigned i = 0; i < COUNT(numbers); i++) fprintf(file, "%s=%u\n", numbers[i].name, base[numbers[i].offset]);
-    fprintf(file, "theme=%s\n", settings->theme < PRESET_COUNT ? presets[settings->theme].name : "custom");
+    fprintf(file, "theme=%s\n", settings->theme < PRESET_COUNT ? presets[settings->theme].key : "custom");
+    for (unsigned i = 0; i < PRESET_COUNT; i++)
+        if (settings->theme_picture[i][0]) fprintf(file, "picture_%s=%s\n", presets[i].key, settings->theme_picture[i]);
     for (unsigned i = 0; i < COUNT(color_fields); i++)
         fprintf(file, "%s=%s\n", color_fields[i].name, color_fields[i].choices[base[color_fields[i].offset]].name);
     for (unsigned i = 0; i < COUNT(texts); i++) fprintf(file, "%s=%s\n", texts[i].name, (const char *)base + texts[i].offset);

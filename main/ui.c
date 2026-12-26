@@ -45,9 +45,13 @@ void ui_change_brightness(int step) {
 
 static void use_picture(void) {
     const settings_t *s = &ui.settings;
-    if (!ui.sd_ok || !s->picture_on) picture_use_own("");
-    else if (s->theme < PRESET_COUNT) picture_use_preset(s->theme);
-    else picture_use_own(s->picture);
+    const bool preset = s->theme < PRESET_COUNT;
+    if (!ui.sd_ok || !s->picture_on) picture_use("");
+    else if (!picture_use(preset ? s->theme_picture[s->theme] : s->picture) && preset) {
+        char own[PICTURE_NAME];
+        picture_scene_name(own, s->theme, presets[s->theme].scene);
+        picture_use(own);
+    }
 }
 
 void ui_theme_changed(void) {
@@ -62,6 +66,22 @@ static void next_theme(void) {
     s->theme = (s->theme + 1) % (PRESET_COUNT + own);
     ui_theme_changed();
     ui_toast(s->theme < PRESET_COUNT ? presets[s->theme].name : "Custom");
+}
+
+// ---- Key sounds --------------------------------------------------------------
+
+static void use_sound(void) {
+    hal_sound_volume(ui.settings.sound_volume);
+    sound_use(ui.settings.sound_on ? ui.settings.sound : "");
+}
+
+void ui_sound_changed(void) {
+    use_sound();
+    ui_settings_changed();
+}
+
+void ui_click(void) {
+    if (ui.settings.sound_on & (reader_active() ? SOUND_PAGE : SOUND_APP)) sound_play();
 }
 
 // ---- Saving ------------------------------------------------------------------
@@ -174,6 +194,7 @@ static void load(void) {
     ui.sd_ok = hal_sd_mount();
     store_load_settings(&ui.settings);
     use_picture();
+    use_sound();
     stats_load();
 }
 
@@ -244,7 +265,10 @@ void ui_step(void) {
             reader_wake();
             ui.dirty = true;
             hal_backlight(ui.settings.brightness);
-        } else handle_key(key);
+        } else {
+            if (!ui_screen()->own_sound || popup_active()) ui_click();
+            handle_key(key);
+        }
     }
     const int64_t now = hal_ms();
     run_timers(now);

@@ -113,7 +113,8 @@ uint8_t *picture_scene(scene_t scene, int w, int h) {
     static const memory_t scenes[] = {
         [SCENE_NIGHT_HILLS] = {scene_night_hills, sizeof(scene_night_hills)},
         [SCENE_MOON_LAKE] = {scene_moon_lake, sizeof(scene_moon_lake)},
-        [SCENE_CAT_WINDOW] = {scene_cat_window, sizeof(scene_cat_window)}};
+        [SCENE_CAT_WINDOW] = {scene_cat_window, sizeof(scene_cat_window)},
+        [SCENE_BOOKSHELF] = {scene_bookshelf, sizeof(scene_bookshelf)}};
     const pjpg_crop full = {0, 0, UINT16_MAX, UINT16_MAX};
     memory_t source = scenes[scene];
     pjpg_info info = {0};
@@ -122,6 +123,30 @@ uint8_t *picture_scene(scene_t scene, int w, int h) {
         return canvas.grey;
     free(canvas.grey);
     return NULL;
+}
+
+// ---- Names -------------------------------------------------------------------
+
+void picture_scene_name(char out[PICTURE_NAME], unsigned preset, scene_t scene) {
+    snprintf(out, PICTURE_NAME, "*%s %s", presets[preset].key, scene_names[scene]);
+}
+
+bool picture_is_scene(const char *name, unsigned *preset, scene_t *scene) {
+    char known[PICTURE_NAME];
+    for (unsigned i = 0; name[0] == '*' && i < PRESET_COUNT * SCENE_COUNT; i++) {
+        *preset = i / SCENE_COUNT;
+        *scene = i % SCENE_COUNT;
+        picture_scene_name(known, *preset, *scene);
+        if (!strcmp(name, known)) return true;
+    }
+    return false;
+}
+
+void picture_title(char out[PICTURE_NAME], const char *name) {
+    unsigned preset;
+    scene_t scene;
+    if (picture_is_scene(name, &preset, &scene)) snprintf(out, PICTURE_NAME, "%s, %s", scene_names[scene], presets[preset].name);
+    else snprintf(out, PICTURE_NAME, "%s", name);
 }
 
 // ---- Files on the card -------------------------------------------------------
@@ -177,8 +202,22 @@ void picture_remove(const char *name) {
     unlink(path);
 }
 
+static uint16_t *scene_small(unsigned preset, scene_t scene, int w, int h) {
+    uint8_t *grey = picture_scene(scene, w, h), rgb[3];
+    uint16_t *small = grey ? malloc(w * h * sizeof(*small)) : NULL;
+    for (int i = 0; small && i < w * h; i++) {
+        theme_tint(&presets[preset], grey[i], rgb);
+        small[i] = gfx_rgb(rgb[0], rgb[1], rgb[2]);
+    }
+    free(grey);
+    return small;
+}
+
 uint16_t *picture_small(const char *name, int w, int h) {
     char path[PATH_CAP_MAX];
+    unsigned preset;
+    scene_t scene;
+    if (picture_is_scene(name, &preset, &scene)) return scene_small(preset, scene, w, h);
     own_path(path, name);
     FILE *file = complete(path) ? fopen(path, "rb") : NULL;
     if (!file) return NULL;
@@ -198,9 +237,9 @@ static unsigned dithered(unsigned value, unsigned levels, unsigned threshold) {
 }
 
 // The screen has 32 or 64 steps per colour, too few for a dark sky: mix neighbours.
-static bool preset_make(const preset_t *preset, const char *path) {
+static bool scene_make(const preset_t *preset, scene_t scene, const char *path) {
     static const uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
-    uint8_t *grey = picture_scene(preset->scene, LCD_W, LCD_H);
+    uint8_t *grey = picture_scene(scene, LCD_W, LCD_H);
     FILE *file = grey ? create(path) : NULL;
     bool ok = file != NULL;
     for (int y = 0; ok && y < LCD_H; y++) {
@@ -219,22 +258,24 @@ static bool preset_make(const preset_t *preset, const char *path) {
 
 // ---- Showing -----------------------------------------------------------------
 
-bool picture_use_preset(unsigned preset) {
-    char name[40];
-    picture_close();
-    snprintf(name, sizeof(name), "theme1-%s.raw", presets[preset].name);    // a new look needs a new number
-    store_path(shown, name);
-    if (complete(shown) || preset_make(&presets[preset], shown)) return true;
-    shown[0] = 0;
-    return false;
-}
-
-void picture_use_own(const char *name) {
+bool picture_use(const char *name) {
+    char file[64];
+    unsigned preset;
+    scene_t scene;
     picture_close();
     shown[0] = 0;
-    if (!name[0]) return;
-    own_path(shown, name);
+    if (!name[0]) return false;
+    if (!picture_is_scene(name, &preset, &scene)) own_path(shown, name);
+    else {
+        const preset_t *p = &presets[preset];
+        // A new look needs a new number. A preset's own scene has kept its short name since 1.1.0.
+        if (scene == p->scene) snprintf(file, sizeof(file), "theme1-%s.raw", p->key);
+        else snprintf(file, sizeof(file), "theme1-%s-%s.raw", p->key, scene_names[scene]);
+        store_path(shown, file);
+        if (!complete(shown)) scene_make(p, scene, shown);
+    }
     if (!complete(shown)) shown[0] = 0;
+    return shown[0] != 0;
 }
 
 void picture_close(void) {

@@ -11,5 +11,5 @@ main=../main
 include="-I$main -I$main/hal -I$main/epub"
 decoders=$(printf "$main/epub/%s.c " epub epub_css epub_png epub_svg pjpg_detail pjpg_preview)
 libs="-lz -lm -ljpeg"
-gcc -O1 -g -w -fsanitize=address,undefined $include sim.c jpeg.c $main/{ui,ui_parts,ui_home,ui_stats,ui_books,ui_browse,ui_settings,ui_theme,ui_reader,book,library,store,stats,theme,covers,picture,gfx}.c $decoders $libs -o out/sim
+gcc -O1 -g -w -fsanitize=address,undefined $include sim.c jpeg.c $main/{ui,ui_parts,ui_home,ui_stats,ui_books,ui_browse,ui_settings,ui_theme,ui_pictures,ui_sound,ui_files,ui_reader,book,library,store,stats,theme,covers,picture,sound,gfx}.c $decoders $libs -o out/sim
 gcc -O2 -w $include soak.c jpeg.c $main/{book,gfx}.c $decoders $libs -o out/soak

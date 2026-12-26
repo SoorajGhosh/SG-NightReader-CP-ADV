@@ -8,13 +8,18 @@
 #include "freertos/task.h"
 #include <stdio.h>
 #include <string.h>
-static const char *keys = "EEWWWWWWRRRRERRcRcRRTDDDDRXRXXXLERREERREREDDERREDDEEEDDDDDWWEWEDDEEDDWWEWDEXDEREXXXXUEWRRRcRRRcRXWWW";
+// First start, covers, a book in three themes, a built-in picture on a theme, a .wav from the books folder as the
+// key sound, and the book again with that sound in memory.
+static const char *keys = "EEWWWWWWRRRRERRcRcRRTDDDDRXRXXXXWRRREWRRERWEDDDDDWEWREWDREWWXXLLDWEDEDDEWEDDEWEWXXXWUEWRRRcRRRcRXWWW";
 static uint32_t crc;
 const char *hal_init(void (*status)(const char *)) { status("x"); return NULL; }
 const char *hal_version(void) { return "emulator"; }
-void hal_trace(const char *s) { (void)s; }
+void hal_trace(const char *s) { printf("TRACE %s\n", s); }
 void hal_present(int y, int rows, const uint16_t *p) { if (!y) crc = 0; for (int i = 0; i < rows * LCD_W; i++) crc = crc * 31 + p[i]; }
 void hal_typing(bool on) { (void)on; }
+void hal_sound_play(const int16_t *samples, unsigned count) { printf("SOUND %u samples, last %d\n", count, samples[count - 1]); }
+void hal_sound_stop(void) {}
+void hal_sound_volume(unsigned level) { (void)level; }
 void hal_backlight(unsigned l) { printf("LIGHT %u\n", l); }
 int hal_battery(void) { return 50; }
 bool hal_key(hal_key_t *o) {

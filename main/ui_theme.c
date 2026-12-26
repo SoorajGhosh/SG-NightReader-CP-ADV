@@ -1,4 +1,4 @@
-// Themes: the presets, where the picture shows, and the user's own colours and pictures.
+// Themes: the presets, where the picture shows, and the user's own colours. Pictures are in ui_pictures.c.
 #include "picture.h"
 #include "screens.h"
 #include <ctype.h>
@@ -56,7 +56,7 @@ static const struct { const char *name, *note; uint8_t on; } places[] = {
     {"App", "menus", PICTURE_APP}, {"Page", "while reading", PICTURE_PAGE},
     {"Both", "menus and pages", PICTURE_APP | PICTURE_PAGE}, {"None", "", 0}};
 
-static const screen_t presets_screen, place_screen, custom_screen, colors_screen, gallery_screen, files_screen;
+static const screen_t presets_screen, place_screen, custom_screen, colors_screen;
 static unsigned theme_cursor;
 
 static unsigned place_now(void) {
@@ -86,7 +86,7 @@ static void theme_key(hal_key_t key) {
 
 // ---- Presets -----------------------------------------------------------------
 
-enum { CARD_W = 96, CARD_H = 54, SIDE_W = 56, SIDE_H = 32, SCENES = SCENE_CAT_WINDOW + 1 };
+enum { CARD_W = 96, CARD_H = 54, SIDE_W = 56, SIDE_H = 32, SCENES = SCENE_COUNT };
 static struct { unsigned cursor; uint8_t *scenes[SCENES]; } carousel;
 
 static void presets_show(void) {
@@ -135,20 +135,33 @@ static void presets_key(hal_key_t key) {
 
 // ---- Where the picture shows -------------------------------------------------
 
+enum { STRENGTH = COUNT(places), WHICH, PLACE_ROWS };       // the rows below the places
 static unsigned place_cursor;
 
-static void place_show(void) { place_cursor = place_now(); }
+static void place_show(void) { if (place_cursor != WHICH) place_cursor = place_now(); }
+
+static void picture_value(char out[40]) {
+    const settings_t *s = &ui.settings;
+    const char *name = custom() ? s->picture : s->theme_picture[s->theme];
+    char title[PICTURE_NAME];
+    picture_title(title, name[0] ? name : custom() ? "None" : "Default");
+    gfx_ellipsis(out, 36, title, 96, 4);
+    strcat(out, " >");
+}
 
 static void place_draw(const colors_t *c) {
-    char value[16];
+    static const char *const hints[] = {"Enter use  Esc cancel", "Left/Right  Enter keep", "Enter choose  Esc back"};
+    const char *hint = hints[place_cursor < STRENGTH ? 0 : place_cursor - STRENGTH + 1];
+    char value[40];
     theme_draw(c);
-    const corner_t at = draw_window("Show the picture on", 176, 112, c);
-    for (unsigned i = 0; i <= COUNT(places); i++) {
-        const int y = at.y + 19 + i * 14 + (i == COUNT(places) ? 6 : 0);
+    const corner_t at = draw_window("Show the picture on", 176, 126, c);
+    for (unsigned i = 0; i < PLACE_ROWS; i++) {
+        const int y = at.y + 19 + i * 14 + (i >= STRENGTH ? 6 : 0);
         if (i == place_cursor) gfx_fill(at.x + 2, y - 1, 172, 14, c->select);
-        if (i == COUNT(places)) {
-            snprintf(value, sizeof(value), "< %u%% >", ui.settings.picture_strength);
-            gfx_text(at.x + 10, y, "Strength", c->ink, 100);
+        if (i >= STRENGTH) {
+            if (i == STRENGTH) snprintf(value, sizeof(value), "< %u%% >", ui.settings.picture_strength);
+            else picture_value(value);
+            gfx_text(at.x + 10, y, i == STRENGTH ? "Strength" : "Picture", c->ink, 100);
             draw_right(at.x + 166, y, value, c->ink);
             continue;
         }
@@ -157,21 +170,24 @@ static void place_draw(const colors_t *c) {
         if (i == place_now()) draw_right(at.x + 166, y, "now", c->muted);
     }
     gfx_fill(at.x + 10, at.y + 76, 156, 1, c->select);
-    draw_middle(LCD_W / 2, at.y + 97, place_cursor == COUNT(places) ? "Left/Right  Enter keep" : "Enter use  Esc cancel", c->muted);
+    draw_middle(LCD_W / 2, at.y + 111, hint, c->muted);
 }
 
 static void place_key(hal_key_t key) {
-    if (key.code == KEY_UP || key.code == KEY_DOWN) place_cursor = moved_cursor(place_cursor, COUNT(places) + 1, key.code, 1);
-    if (place_cursor == COUNT(places) && key_step(key)) {
+    if (key.code == KEY_UP || key.code == KEY_DOWN) place_cursor = moved_cursor(place_cursor, PLACE_ROWS, key.code, 1);
+    if (place_cursor == WHICH && (key.code == KEY_ENTER || key.code == KEY_RIGHT)) return gallery_open(ui.settings.theme);
+    if (place_cursor == STRENGTH && key_step(key)) {
         const int next = ui.settings.picture_strength + 10 * key_step(key);
         if (next >= 10 && next <= 100) ui.settings.picture_strength = next;
         ui_settings_changed();
     }
-    if (key.code == KEY_ENTER && place_cursor < COUNT(places)) {
+    if (key.code == KEY_ENTER && place_cursor < STRENGTH) {
         ui.settings.picture_on = places[place_cursor].on;
         ui_theme_changed();
     }
-    if (key.code == KEY_ENTER || key.code == KEY_BACK) ui_back();
+    if (key.code != KEY_ENTER && key.code != KEY_BACK) return;
+    place_cursor = 0;                   // only the gallery comes back to its row
+    ui_back();
 }
 
 // ---- Custom ------------------------------------------------------------------
@@ -198,13 +214,14 @@ static void custom_draw(const colors_t *c) {
     static const char *const labels[CUSTOM_ROWS] = {"Page colour", "App colour", "Picture"};
     const settings_t *s = &ui.settings;
     const unsigned percent = ui_pixel_percent();
-    char value[40];
+    char value[40], title[PICTURE_NAME];
     draw_header("Custom theme", custom() ? "In use" : "Not in use", c);
     for (unsigned i = 0; i < CUSTOM_ROWS; i++) {
         if (i == CUSTOM_PAGE) pair_name(value, s->page_paper, s->page_ink);
         if (i == CUSTOM_APP) pair_name(value, s->app_paper, s->app_ink);
         if (i == CUSTOM_PICTURE) {
-            gfx_ellipsis(value, 32, s->picture[0] ? s->picture : "None", 130, 6);
+            picture_title(title, s->picture[0] ? s->picture : "None");
+            gfx_ellipsis(value, 32, title, 130, 6);
             strcat(value, " >");
         }
         draw_row(i, i == own.cursor, ICON_NONE, labels[i], value, c);
@@ -232,7 +249,7 @@ static void colors_open(bool page);
 static void custom_key(hal_key_t key) {
     if (key.code == KEY_BACK) return ui_back();
     if (key.code != KEY_ENTER) own.cursor = moved_cursor(own.cursor, CUSTOM_ROWS, key.code, 1);
-    else if (own.cursor == CUSTOM_PICTURE) ui_open(&gallery_screen);
+    else if (own.cursor == CUSTOM_PICTURE) gallery_open(THEME_CUSTOM);
     else colors_open(own.cursor == CUSTOM_PAGE);
 }
 
@@ -292,264 +309,8 @@ static void colors_key(hal_key_t key) {
     if (key.code == KEY_ENTER || key.code == KEY_BACK) ui_back();
 }
 
-// ---- My pictures -------------------------------------------------------------
-
-enum { SHOWN = 6, COLUMNS = 3, FIRST_PICTURE = 2, THUMB_W = 60, THUMB_H = 34 };    // after Add and None
-static struct {
-    unsigned cursor, first;
-    uint16_t *thumbs[SHOWN];
-    bool loaded;
-    char added[sizeof(ui.settings.picture)];        // to select on coming back
-} gallery;
-
-static unsigned gallery_count(void) { return library_count() + FIRST_PICTURE; }
-
-// "cat.jpg.raw" -> "cat.jpg"
-static void gallery_name(char out[128], unsigned item) {
-    snprintf(out, 128, "%s", library_entry(item - FIRST_PICTURE)->name);
-    out[strlen(out) - strlen(".raw")] = 0;
-}
-
-static void drop_thumbs(void) {
-    for (unsigned i = 0; i < SHOWN; i++) {
-        free(gallery.thumbs[i]);
-        gallery.thumbs[i] = NULL;
-    }
-    gallery.loaded = false;
-}
-
-static void gallery_show(void) {
-    char path[PATH_CAP_MAX], name[128];
-    drop_thumbs();
-    picture_folder(path, sizeof(path));
-    library_open(path, LIST_RAW, NULL);
-    const char *wanted = gallery.added[0] ? gallery.added : ui.settings.picture;
-    if (gallery.cursor >= gallery_count()) gallery.cursor = 0;
-    for (unsigned i = FIRST_PICTURE; i < gallery_count(); i++) {
-        gallery_name(name, i);
-        if (!strcmp(name, wanted)) gallery.cursor = i;
-    }
-    gallery.added[0] = 0;
-}
-
-static void gallery_hide(void) {
-    drop_thumbs();
-    library_close();
-}
-
-static void gallery_prepare(void) {
-    const unsigned first = gallery.cursor / SHOWN * SHOWN;
-    if (gallery.loaded && gallery.first == first) return;
-    drop_thumbs();
-    for (unsigned i = first < FIRST_PICTURE ? FIRST_PICTURE : first; i < first + SHOWN && i < gallery_count(); i++) {
-        char name[128];
-        gallery_name(name, i);
-        gallery.thumbs[i - first] = picture_small(name, THUMB_W, THUMB_H);
-    }
-    gallery.first = first;
-    gallery.loaded = true;
-}
-
-static void draw_pixels(int x, int y, int w, int h, const uint16_t *pixels) {
-    for (int row = 0; row < h; row++) {
-        if (y + row < ui.strip_y || y + row >= ui.strip_y + STRIP_H) continue;
-        uint16_t line[LCD_W];
-        for (int col = 0; col < w; col++) line[col] = gfx_dim(pixels[row * w + col], ui_pixel_percent());
-        gfx_image(x, y + row, w, 1, line);
-    }
-}
-
-static void gallery_draw(const colors_t *c) {
-    char right[16];
-    snprintf(right, sizeof(right), "%u", library_count());
-    draw_header("My pictures", right, c);
-    for (unsigned i = gallery.first; i < gallery.first + SHOWN && i < gallery_count(); i++) {
-        const int at = i - gallery.first, x = 6 + at % COLUMNS * 77, y = 17 + at / COLUMNS * 52;
-        const bool selected = i == gallery.cursor;
-        char name[128], label[40];
-        if (i < FIRST_PICTURE) strcpy(name, i ? "None" : "Add");
-        else gallery_name(name, i);
-        gfx_ellipsis(label, sizeof(label), name, 66, 4);
-        if (selected) gfx_fill(x, y, 74, 51, c->select);
-        gfx_box(x, y, 74, 51, selected ? c->ink : c->select);
-        if (!i) gfx_icon(x + 25, y + 8, ICON_ADD, 2, c->ink);
-        else if (gallery.thumbs[at]) draw_pixels(x + 7, y + 3, THUMB_W, THUMB_H, gallery.thumbs[at]);
-        else gfx_box(x + 7, y + 3, THUMB_W, THUMB_H, c->muted);
-        draw_middle(x + 37, y + 38, label, selected ? c->ink : c->muted);
-        if (custom() && i && !strcmp(i < FIRST_PICTURE ? "" : name, ui.settings.picture)) gfx_fill(x + 3, y + 3, 3, THUMB_H, c->ink);
-    }
-    draw_hint(gallery.cursor < FIRST_PICTURE ? "Enter select  Esc back" : "Enter use  Del remove  Esc back", c);
-}
-
-static void remove_picture(unsigned item) {
-    if (item != 1) return;
-    char name[128];
-    gallery_name(name, gallery.cursor);
-    picture_remove(name);
-    if (!strcmp(name, ui.settings.picture)) ui.settings.picture[0] = 0;
-    ui_theme_changed();
-    gallery_show();
-    ui_toast("Removed");
-}
-
-static void files_open(void);
-
-static void gallery_key(hal_key_t key) {
-    static const char *const sure[] = {"Cancel", "Remove"};
-    if (key.code == KEY_BACK) return ui_back();
-    if (key.code == KEY_DELETE && gallery.cursor >= FIRST_PICTURE)
-        return popup_open("Remove this picture?", "Your own file stays on", "the card.", sure, 2, remove_picture);
-    if (key.code != KEY_ENTER) {
-        gallery.cursor = moved_in_grid(gallery.cursor, gallery_count(), COLUMNS, key.code);
-        return;
-    }
-    if (!gallery.cursor) return files_open();
-    settings_t *s = &ui.settings;
-    char name[128] = "";
-    if (gallery.cursor >= FIRST_PICTURE) gallery_name(name, gallery.cursor);
-    if (strlen(name) >= sizeof(s->picture)) return ui_toast("Its file name is too long");
-    strcpy(s->picture, name);
-    s->theme = THEME_CUSTOM;
-    if (name[0] && !s->picture_on) s->picture_on = PICTURE_APP;
-    ui_theme_changed();
-    ui_back();
-}
-
-// ---- Adding a picture from the card ------------------------------------------
-
-enum { PEEK_W = 72, PEEK_H = 40 };
-static struct {
-    char path[PATH_CAP_MAX];
-    unsigned cursor;
-    uint16_t *peek;                     // the selected picture, once nobody presses a key
-    bool peeked;
-} files;
-
-static unsigned files_up(void) { return relative_path(files.path)[0] != 0; }        // 1 if there is a row ".."
-
-static void forget_peek(void) {
-    free(files.peek);
-    files.peek = NULL;
-    files.peeked = false;
-}
-
-static void files_show(void) {
-    forget_peek();
-    library_open(files.path, LIST_FOLDERS | LIST_PICTURES, NULL);
-    if (files.cursor >= library_count() + files_up()) files.cursor = 0;
-}
-
-static void files_hide(void) {
-    forget_peek();
-    library_close();
-}
-
-static void files_open(void) {
-    if (!files.path[0] || !path_exists(files.path)) snprintf(files.path, sizeof(files.path), "%s", hal_sd_root());
-    ui_open(&files_screen);
-}
-
-static void files_prepare(void) {
-    const unsigned up = files_up(), first = first_row(files.cursor, library_count() + up, ROWS);
-    for (unsigned i = first; i < first + ROWS && i < library_count() + up; i++) {
-        entry_t *entry = i < up ? NULL : library_entry(i - up);
-        char path[PATH_CAP_MAX];
-        if (entry && !entry->folder && !entry->size && path_join(path, files.path, entry->name)) entry->size = path_size(path);
-    }
-}
-
-static const entry_t *files_entry(void) {
-    const unsigned up = files_up();
-    return files.cursor < up || files.cursor - up >= library_count() ? NULL : library_entry(files.cursor - up);
-}
-
-static void files_idle(void) {
-    const entry_t *entry = files_entry();
-    char path[PATH_CAP_MAX];
-    if (files.peeked || !entry || entry->folder || !path_join(path, files.path, entry->name)) return;
-    hal_trace("picture preview");
-    files.peek = picture_look(path, PEEK_W, PEEK_H);
-    files.peeked = ui.dirty = true;
-}
-
-static void size_text(char out[16], uint32_t bytes) {
-    if (bytes < 1000 * 1024) snprintf(out, 16, "%u KB", (unsigned)(bytes / 1024 + 1));
-    else snprintf(out, 16, "%u.%u MB", (unsigned)(bytes >> 20), (unsigned)((bytes >> 10 & 1023) * 10 >> 10));
-}
-
-static void files_draw(const colors_t *c) {
-    const unsigned up = files_up(), count = library_count() + up, first = first_row(files.cursor, count, ROWS);
-    char title[PATH_CAP_MAX + 32];
-    snprintf(title, sizeof(title), "Add picture: SD card%s", relative_path(files.path));
-    draw_header(title, NULL, c);
-    for (unsigned i = first; i < count && i < first + ROWS; i++) {
-        const entry_t *entry = i < up ? NULL : library_entry(i - up);
-        const bool picture = entry && !entry->folder;
-        const int y = LIST_TOP + (i - first) * ROW_H;
-        char right[16] = "";
-        if (picture) size_text(right, entry->size);
-        if (i == files.cursor) gfx_fill(3, y - 1, 153, ROW_H - 1, c->select);
-        gfx_icon(LIST_LEFT, y, picture ? ICON_PICTURE : ICON_FOLDER, 1, c->ink);
-        draw_fitted(LIST_LEFT + ICON_GAP, y, entry ? entry->name : ".. up", 122 - gfx_width(right, strlen(right), 100), c->ink);
-        draw_right(152, y, right, c->muted);
-    }
-    const entry_t *entry = files_entry();
-    if (entry && !entry->folder) {
-        gfx_box(161, 19, PEEK_W + 2, PEEK_H + 2, c->muted);
-        if (files.peek) draw_pixels(162, 20, PEEK_W, PEEK_H, files.peek);
-        else draw_middle(198, 34, files.peeked ? "No preview" : "...", c->muted);
-    }
-    gfx_text(162, 68, "Shows .jpg", c->muted, 100);
-    gfx_text(162, 81, "and .png", c->muted, 100);
-    draw_hint(entry && !entry->folder ? "Enter add  Esc back" : "Enter open  Esc back", c);
-}
-
-static void files_go(const char *path, const char *select) {
-    snprintf(files.path, sizeof(files.path), "%s", path);
-    files.cursor = 0;
-    files_show();
-    const int found = select ? library_find(select) : -1;
-    if (found >= 0) files.cursor = found + files_up();
-}
-
-static void files_leave(void) {
-    char left[PATH_CAP_MAX], parent[PATH_CAP_MAX];
-    strcpy(left, files.path);
-    strcpy(parent, files.path);
-    path_parent(parent);
-    files_go(parent, path_name(left));
-}
-
-static void files_key(hal_key_t key) {
-    const entry_t *entry = files_entry();
-    const bool enter = key.code == KEY_ENTER;
-    char path[PATH_CAP_MAX];
-    ui.dirty = true;
-    if (key.code == KEY_BACK) return ui_back();
-    if (files_up() && (key.code == KEY_LEFT || (enter && !entry))) return files_leave();
-    if (entry && (enter || (key.code == KEY_RIGHT && entry->folder))) {
-        if (!path_join(path, files.path, entry->name)) return ui_toast("That path is too long");
-        if (entry->folder) return files_go(path, NULL);
-        if (strlen(entry->name) >= sizeof(gallery.added)) return ui_toast("Its file name is too long");
-        ui_busy("Preparing picture...");
-        if (!picture_add(path, entry->name)) return ui_toast("This picture cannot be used");
-        strcpy(gallery.added, entry->name);
-        ui_theme_changed();             // it may replace the one in use
-        ui_back();
-        return ui_toast("Added. Enter to use it");
-    }
-    if (key.code != KEY_UP && key.code != KEY_DOWN) return;
-    const unsigned old = files.cursor;
-    files.cursor = moved_cursor(files.cursor, library_count() + files_up(), key.code, 1);
-    if (files.cursor != old) forget_peek();
-}
-
 const screen_t theme_screen = {.draw = theme_draw, .key = theme_key};
 static const screen_t presets_screen = {.show = presets_show, .hide = presets_hide, .draw = presets_draw, .key = presets_key};
 static const screen_t place_screen = {.show = place_show, .draw = place_draw, .key = place_key};
 static const screen_t custom_screen = {.show = custom_show, .hide = custom_hide, .draw = custom_draw, .key = custom_key};
 static const screen_t colors_screen = {.show = custom_show, .hide = custom_hide, .draw = colors_draw, .key = colors_key};
-static const screen_t gallery_screen = {.show = gallery_show, .hide = gallery_hide, .prepare = gallery_prepare,
-                                        .draw = gallery_draw, .key = gallery_key};
-static const screen_t files_screen = {.show = files_show, .hide = files_hide, .prepare = files_prepare,
-                                      .draw = files_draw, .key = files_key, .idle = files_idle};

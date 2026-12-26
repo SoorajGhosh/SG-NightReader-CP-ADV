@@ -11,7 +11,7 @@ typedef struct {
     bool folder;
 } entry_t;
 
-typedef enum { LIST_FOLDERS = 1, LIST_BOOKS = 2, LIST_PICTURES = 4, LIST_RAW = 8 } list_t;
+typedef enum { LIST_FOLDERS = 1, LIST_BOOKS = 2, LIST_PICTURES = 4, LIST_RAW = 8, LIST_SOUNDS = 16 } list_t;
 
 // One folder at a time: sub-folders first, then files, in natural order.
 // `hidden` leaves out the user's categories; it may be NULL.

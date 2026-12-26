@@ -21,6 +21,7 @@ typedef struct {
     void (*draw)(const colors_t *c);
     void (*key)(hal_key_t key);
     void (*idle)(void);             // no key for a second
+    bool own_sound;                 // `key` plays the key sound itself
 } screen_t;
 
 extern const screen_t home_screen, recent_screen;                       // ui_home.c
@@ -28,7 +29,9 @@ extern const screen_t stats_screen, series_screen, book_stats_screen;   // ui_st
 extern const screen_t welcome_screen, books_screen, categories_screen, tips_screen;     // ui_books.c
 extern const screen_t browse_screen, edit_screen, move_screen, picker_screen;           // ui_browse.c
 extern const screen_t settings_screen;                                  // ui_settings.c
-extern const screen_t theme_screen;                                     // ui_theme.c
+extern const screen_t theme_screen;                                     // ui_theme.c; its pictures: ui_pictures.c
+extern const screen_t sound_screen;                                     // ui_sound.c
+extern const screen_t files_screen;                                     // ui_files.c
 extern const screen_t reading_screen, menu_screen, marks_screen;        // ui_reader.c
 extern const screen_t name_screen;                                      // ui_parts.c
 
@@ -57,6 +60,8 @@ pair_t ui_pair(bool page);                      // the paper and ink in use, for
 colors_t ui_colors(bool page);
 void ui_theme_changed(void);                    // after a change of theme, picture or where it shows
 void ui_change_brightness(int step);
+void ui_sound_changed(void);                    // after a change of sound, volume or where it plays
+void ui_click(void);                            // the key sound, if this is a place for it
 
 // ---- ui_parts.c: things to draw ----
 void draw_right(int right, int y, const char *text, uint16_t color);
@@ -74,6 +79,7 @@ corner_t draw_window(const char *title, int w, int h, const colors_t *c);
 void draw_bar(int x, int y, int w, int h, unsigned permille, uint16_t back, const colors_t *c);
 // A cover, or a coloured tile with a short label when `pixels` is NULL.
 void draw_cover(int x, int y, int w, int h, const uint16_t *pixels, const char *name, const colors_t *c);
+void draw_pixels(int x, int y, int w, int h, const uint16_t *pixels);
 unsigned first_row(unsigned cursor, unsigned count, unsigned rows);
 unsigned moved_cursor(unsigned cursor, unsigned count, key_code_t key, unsigned page);
 unsigned moved_in_grid(unsigned cursor, unsigned count, unsigned columns, key_code_t key);
@@ -96,6 +102,17 @@ void popup_key(hal_key_t key);
 void ask_name(const char *title, const char *initial, const char *note, void (*done)(const char *name));
 
 // ---- Between the screens ----
+// Picking a file on the card to add to the user's own. `added` gets its name, before the screen closes.
+enum { ADDED_NAME = PICTURE_NAME };
+typedef struct {
+    const char *title, *note[2], *refused;
+    list_t list;
+    icon_t icon;
+    bool (*add)(const char *path, const char *name);
+    void (*added)(const char *name);
+} file_kind_t;
+void files_open(const file_kind_t *kind);
+void gallery_open(unsigned theme);                              // the pictures for a preset or THEME_CUSTOM
 void card_path(char out[PATH_CAP_MAX], const char *relative);   // "/Books" -> "<card>/Books"
 const char *relative_path(const char *path);
 void books_path(char out[PATH_CAP_MAX]);                        // the main books folder

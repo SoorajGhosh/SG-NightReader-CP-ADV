@@ -136,6 +136,15 @@ void draw_cover(int x, int y, int w, int h, const uint16_t *pixels, const char *
     (void)c;
 }
 
+void draw_pixels(int x, int y, int w, int h, const uint16_t *pixels) {
+    for (int row = 0; row < h; row++) {
+        if (y + row < ui.strip_y || y + row >= ui.strip_y + STRIP_H) continue;
+        uint16_t line[LCD_W];
+        for (int col = 0; col < w; col++) line[col] = gfx_dim(pixels[row * w + col], ui_pixel_percent());
+        gfx_image(x, y + row, w, 1, line);
+    }
+}
+
 // ---- Moving through a list ---------------------------------------------------
 
 unsigned first_row(unsigned cursor, unsigned count, unsigned rows) {

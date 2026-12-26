@@ -2,14 +2,32 @@
 
 Newest first. Every update raises the last number; the maintainer decides on major and minor versions.
 
+## 1.1.1 - 27 December 2026
+
+**Added**
+- Key sounds, in Settings > Sound: a water droplet, a soft ting, or your own `.wav` (its first second). They play in
+  the menus, while reading, both or not at all, with ten volume levels. On in the menus from the start.
+- Built-in pictures: four scenes, one of them new (a bookshelf), in the colours of all six themes.
+- A picture can be chosen for each preset theme too, in Settings > Theme > Picture. "Default" is the theme's own.
+
+**Changed**
+- Themes have names instead of colours: Argo (was Blue), Zen (Grey), Neo (Red) and Retro (Paper).
+- The app grew by 51 KB: 6 KB for the scene, 20 KB for the two sounds, the rest for the sound driver and screens.
+
+**Upgrading from 1.1.0:** settings, places and bookmarks are kept. Files on the card still use the old theme names.
+**Tested:** works on the maintainer's Cardputer ADV, sound included. In the simulator, every new screen,
+settings from 1.1.0, `.wav` files of 8 to 96 kHz, 8 to 24 bits, mono and stereo, broken ones refused, and 60,000
+random keys with damaged settings and deleted sounds and pictures in between.
+On the emulated chip, all but the sound driver; at least 160 KB of memory stayed free.
+
 ## 1.1.0 - 26 December 2026
 
 The new interface: home screen, books folder with covers and categories, stats, and themes with backgrounds.
 Everything is described under the test builds 1.0.1 and 1.0.2 below. Only the version number differs from 1.0.2.
 
 **Upgrading from 1.0.0:** places and bookmarks are kept. The first start asks for your books folder.
-**Tested:** builds; in the simulator, an upgrade from 1.0.0 with a place and a bookmark, and 8,000 random keys.
-**Not tested:** the device, and this exact build on the emulated chip (1.0.2 passed there).
+**Tested:** works as expected on the maintainer's Cardputer ADV; in the simulator, an upgrade from 1.0.0 with a
+place and a bookmark, and 8,000 random keys.
 
 ## 1.0.2 - 26 December 2026 (test build)
 

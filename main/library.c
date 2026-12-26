@@ -104,7 +104,7 @@ bool library_open(const char *path, unsigned what, const settings_t *hidden) {
         const bool folder = item->d_type == DT_DIR;
         const bool wanted_kind = folder ? what & LIST_FOLDERS :
                                  (what & LIST_BOOKS && is_epub(name)) || (what & LIST_PICTURES && is_picture(name)) ||
-                                 (what & LIST_RAW && ends_with(name, ".raw"));
+                                 (what & LIST_RAW && ends_with(name, ".raw")) || (what & LIST_SOUNDS && ends_with(name, ".wav"));
         char full[PATH_CAP_MAX];
         if (!wanted_kind || skipped(name) || !path_join(full, library.path, name) ||
             (folder && hidden && store_category(hidden, name) >= 0)) continue;

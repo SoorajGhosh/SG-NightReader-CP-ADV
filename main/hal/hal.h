@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { LCD_W = 240, LCD_H = 135, STRIP_H = 27, BRIGHTNESS_LEVELS = 10 };
+enum { LCD_W = 240, LCD_H = 135, STRIP_H = 27, BRIGHTNESS_LEVELS = 10, SOUND_RATE = 16000 };
 
 typedef enum {
     KEY_NONE, KEY_ENTER, KEY_BACK, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_TAB, KEY_DELETE, KEY_CHAR
@@ -20,6 +20,10 @@ void hal_backlight(unsigned level);      // 0 = off, 1..BRIGHTNESS_LEVELS
 bool hal_key(hal_key_t *out);
 // While typing, ; , . / are letters like any other (arrows with Fn) and Aa gives capitals.
 void hal_typing(bool on);
+// Plays 16-bit mono in the background, cutting off what still sounds. The samples stay in use until hal_sound_stop().
+void hal_sound_play(const int16_t *samples, unsigned count);
+void hal_sound_stop(void);
+void hal_sound_volume(unsigned level);   // 1..10
 int hal_battery(void);                   // percent, or -1 when unknown
 bool hal_sd_mount(void);
 void hal_sd_unmount(void);
