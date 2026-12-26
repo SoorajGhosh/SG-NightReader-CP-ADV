@@ -1,7 +1,6 @@
 #include "gfx.h"
 #include "hal.h"
 #include "ui.h"
-#include "esp_app_desc.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include <stdio.h>
@@ -11,7 +10,7 @@ static void show(const char *message) {
     uint16_t *strip = malloc(LCD_W * STRIP_H * sizeof(*strip));
     if (!strip) return;
     char title[48];
-    snprintf(title, sizeof(title), "SG-NightReader %s", esp_app_get_description()->version);
+    snprintf(title, sizeof(title), "SG-NightReader %s", hal_version());
     for (int y = 0; y < LCD_H; y += STRIP_H) {
         gfx_begin(strip, y, STRIP_H, 0);
         gfx_text(6, 40, title, gfx_rgb(255, 255, 255), 150);

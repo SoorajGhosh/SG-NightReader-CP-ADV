@@ -94,12 +94,11 @@ static int image_tile(void *context, unsigned x, unsigned y, unsigned w, unsigne
     return 1;
 }
 
-uint16_t *book_image(void) {
-    const page_t *page = book_page();
-    epub_t *source = page->image ? image_source(page->image) : NULL;
+static uint16_t *decode(const char *path, unsigned w, unsigned h) {
+    epub_t *source = image_source(path);
     if (!source) return NULL;
-    const image_memo_t info = image_info(page->image);
-    image_sink_t sink = {.w = page->image_w, .h = page->image_h};
+    const image_memo_t info = image_info(path);
+    image_sink_t sink = {.w = w, .h = h};
     sink.pixels = calloc(sink.w * sink.h, sizeof(*sink.pixels));
     if (!sink.pixels) return NULL;
     unsigned shift = 0;
@@ -109,8 +108,33 @@ uint16_t *book_image(void) {
     pjpg_info decoded = {0};
     epub_raster_t format;
     sink.info = &decoded;
-    if (epub_preview_image(source, page->image, image_tile, &sink, &decoded, &format) == EPUB_OK) return sink.pixels;
+    if (epub_preview_image(source, path, image_tile, &sink, &decoded, &format) == EPUB_OK) return sink.pixels;
     free(sink.pixels);
+    return NULL;
+}
+
+uint16_t *book_image(void) {
+    const page_t *page = book_page();
+    return page->image ? decode(page->image, page->image_w, page->image_h) : NULL;
+}
+
+// The first upright picture near the start is the cover in practice.
+uint16_t *book_cover(unsigned w, unsigned h) {
+    for (unsigned section = 0; book.epub && section < 3 && section < book_sections(); section++) {
+        if (epub_seek_chapter(book.epub, section) != EPUB_OK) continue;
+        bool literal;
+        uint32_t cp;
+        for (unsigned seen = 0; seen < 2000 && (cp = epub_next(book.epub, &literal)); seen++) {
+            const char *path = epub_image_path(book.epub);
+            if (cp != EPUB_IMAGE || path[0] == 31) continue;        // 31: a drawing, not a file
+            const image_memo_t info = image_info(path);
+            if (info.w < 100 || info.h < info.w) continue;
+            char *copy = strdup(path);
+            uint16_t *pixels = copy ? decode(copy, w, h) : NULL;
+            free(copy);
+            return pixels;
+        }
+    }
     return NULL;
 }
 

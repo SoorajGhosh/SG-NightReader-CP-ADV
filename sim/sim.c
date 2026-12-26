@@ -13,8 +13,10 @@ static unsigned shot, level = 99;
 static int64_t skipped;
 
 const char *hal_init(void (*status)(const char *)) { (void)status; return NULL; }
+const char *hal_version(void) { return "1.1.0"; }
 void hal_trace(const char *step) { (void)step; }
 void hal_present(int y, int rows, const uint16_t *pixels) { memcpy(screen[y], pixels, rows * LCD_W * 2); }
+void hal_typing(bool on) { (void)on; }
 void hal_backlight(unsigned l) { if (l != level) printf("backlight %u\n", level = l); }
 int hal_battery(void) { return 82; }
 bool hal_sd_mount(void) { return !getenv("NO_SD"); }

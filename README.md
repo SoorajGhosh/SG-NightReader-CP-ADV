@@ -2,17 +2,23 @@
 
 EPUB reader firmware for the M5Stack Cardputer ADV, made for reading in the dark.
 
-![Library, reading page and menu](docs/images/screens.png)
+![Home, choosing a theme, home in the Pikuu theme, the Books menu, settings and a page](docs/images/screens.png)
 
 *Screens from the PC simulator.*
 
 ## Features
 
-- Ten brightness levels and four colour themes: amber, grey or red on black, and a light "Paper" theme.
+- A home screen with four icons: Recent, Books, Stats and Settings. Your last book is at the top: Up
+  and Enter, or Space, opens it.
+- **Books:** one main folder of your choice, shown as a grid of covers or a list. Add, rename and sort
+  folders, and move books into categories or series, on the device.
+- **Recent:** your last three books past 1%, with pins.
+- **Stats:** time, pages and progress for every book and series, and roughly how long is left.
+- **Themes:** six presets with their own backgrounds, or your own colours for the page and the menus with
+  a picture from the card.
+- **Settings:** ten brightness levels, four text sizes, grid or list, and a screen-off timer.
 - Remembers your place in every book, and up to 50 bookmarks per book.
-- Four text sizes, and jumps by percentage or section.
-- Shows JPEG, PNG and SVG pictures.
-- Turns the screen off after 1 to 10 minutes, or never.
+- Jumps by percentage or section, and shows JPEG, PNG and SVG pictures.
 
 **Limits:** Latin text only (Japanese shows as boxes), no DRM-protected books, no table of contents.
 
@@ -21,32 +27,47 @@ EPUB reader firmware for the M5Stack Cardputer ADV, made for reading in the dark
 You need a Cardputer **ADV**, a microSD card and [M5Launcher](https://github.com/bmorcelli/Launcher).
 
 1. Download the `.bin` from this repository's Releases page, or [build it](#build).
-2. Copy it to the SD card's `downloads` folder, and your EPUBs to a folder named `ebooks`.
+2. Copy it to the SD card's `downloads` folder, and your EPUBs to any one folder, such as `Books`.
 3. In M5Launcher, open **SD > downloads**, pick the file and choose **Install**.
 
 Places and bookmarks are kept on the SD card in `/.nightreader`, so they survive a reinstall. A book is
 recognised by its file name and size: moving it keeps your place, renaming it does not.
 
+## Organise your books
+
+The first start asks for your books folder. Any layout works, but this one gives the best stats:
+
+    Books/
+      Dracula.epub          a single book
+      Emma/Emma.epub        a book in its own folder
+      Oz/Oz 01.epub ...     a series: one folder, numbered files
+      Sci-Fi/               a category: holds books and series
+
+Categories are ordinary folders that you mark as such, under **Books > Categories**. For your own background,
+pick any `.jpg` or `.png` on the card in **Settings > Theme > Custom > Picture**.
+
 ## Keys
 
-| Key | Reading | Lists |
+| Key | Reading | Elsewhere |
 |---|---|---|
-| Right, Down, Enter | Next page | Move; Enter opens |
-| Space | Next page | |
-| Left, Up | Previous page | Move |
+| Right, Down, Enter | Next page | Move or change; Enter opens |
+| Space | Next page | On the home screen: resume your book |
+| Left, Up | Previous page | Move or change |
 | `-` / `=` | Dimmer / brighter | Same |
-| C | Next colour theme | Same |
+| C | Next theme | Next theme |
 | B | Add or remove a bookmark | |
-| Tab or M | Menu | |
-| Del | Return to where the last jump started | Remove the selected bookmark |
-| Esc | Library | Back, or up a folder |
+| V | | Books: grid or list |
+| Tab | Menu | Options for the selected book, folder or category |
+| Del | Return to where the last jump started | Remove the selected bookmark or picture |
+| Esc | Close the book | Back |
 
-The arrows are the `; , . /` keys; Fn is not needed.
+The arrows are the `; , . /` keys; Fn is only needed for them while typing a name.
+Aa gives capitals.
 
 ## Status
 
-1.0.0 is the first release. The test build before it works on a Cardputer ADV; 1.0.0 differs only in name and
-version, and has not been tried on the device yet. See the [changelog](docs/CHANGELOG.md).
+1.1.0 brings the new interface. It passes the simulator tests, and the same code passed on an emulated chip,
+but it is not yet confirmed on a Cardputer ADV. See the [changelog](docs/CHANGELOG.md).
 
 ## Build
 
@@ -61,11 +82,11 @@ USB install, and testing on a PC or an emulated chip.
 
 | Path | What is in it |
 |---|---|
-| `main/` | The reader: screens, page layout, saved state, drawing |
+| `main/` | Page layout, saved data and drawing; the screens are the `ui_*.c` files |
 | `main/hal/` | Everything that touches the hardware |
 | `main/epub/` | EPUB and image decoding, from cardputer-adv-pocketjs |
 | `sim/` | PC simulator, page-layout check and chip emulator |
-| `tools/` | Font generator and screenshot sheet |
+| `tools/` | Generators for the font and the preset backgrounds, and the screenshot sheet |
 
 [docs/CONTEXT.md](docs/CONTEXT.md) explains how it works and why.
 

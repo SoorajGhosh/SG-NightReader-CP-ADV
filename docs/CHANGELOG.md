@@ -2,6 +2,63 @@
 
 Newest first. Every update raises the last number; the maintainer decides on major and minor versions.
 
+## 1.1.0 - 26 December 2026
+
+The new interface: home screen, books folder with covers and categories, stats, and themes with backgrounds.
+Everything is described under the test builds 1.0.1 and 1.0.2 below. Only the version number differs from 1.0.2.
+
+**Upgrading from 1.0.0:** places and bookmarks are kept. The first start asks for your books folder.
+**Tested:** builds; in the simulator, an upgrade from 1.0.0 with a place and a bookmark, and 8,000 random keys.
+**Not tested:** the device, and this exact build on the emulated chip (1.0.2 passed there).
+
+## 1.0.2 - 26 December 2026 (test build)
+
+**Added**
+- Theme, in place of the separate colour and picture settings. Presets Kookie (was Amber) and Pikuu (was Violet),
+  Blue, Grey, Red and Paper, each with its own background; Picture, which shows it on the app, the page, both or
+  neither; and Custom, with your own colours and picture.
+- My pictures: `.jpg` and `.png` files picked from anywhere on the card, with a preview.
+- The book at the top of the home screen can be selected (Up) and opened.
+
+**Changed**
+- Books and Settings show icons instead of lists, and settings change in a small window. New Books icon.
+- C steps through whole themes, for the page and the menus together.
+- The reading menu changes the text size directly.
+- Soft text is a little stronger over a picture.
+- Three grey scenes of about 3 KB each serve all six presets: they are coloured on the device. The app grew by 19 KB.
+- Settings from 1.0.1 are carried over: its colours become a preset or the custom theme, and its picture is kept.
+
+**Fixed:** `.png` backgrounds were shrunk to 160 x 120 first and looked blocky.
+
+**Tested:** in the simulator, every new screen, upgrades from 1.0.1 with and without a picture, and 91,000 random
+keys with damaged settings and a deleted picture folder in between. On the emulated chip, reading, themes and adding
+pictures; at least 153 KB of memory stayed free.
+
+**Not tested:** the device. Above all: how long a theme takes the first time, picture previews of large photos, and
+page turns with a picture. What 1.0.1 left open is still open.
+
+## 1.0.1 - 26 December 2026 (test build)
+
+First step of the redesign: a new interface around the same reading engine.
+
+**Added**
+- Home screen, Recent (three books, pins, clear), Stats (totals, series, one book), Settings.
+- A main books folder chosen on first start; adding, renaming and deleting folders; categories; moving books.
+- Grid view with covers taken from the EPUBs, next to the list view.
+- Separate page and menu colours, a Violet preset, and a background picture for home, menus or pages.
+
+**Changed**
+- Settings and stats are text files, `settings.txt` and `stats.txt`. 1.0.0's `settings.dat` is read once.
+- Places and bookmarks keep their format. Progress from 1.0.0 is picked up when the books folder is chosen.
+- `ui.c` is split into one file per group of screens.
+- The keyboard driver knows Aa (capitals), and the arrow keys type their characters while naming a folder.
+
+**Tested:** in the simulator, an upgrade from 1.0.0 data, every screen, moves and renames, 37,500 random keys
+with damaged settings and a card emptied in between, and layout of nine made-up books at two text sizes. On the
+emulated chip, covers, reading and background pictures; at least 160 KB of memory stayed free.
+
+**Not tested:** the device. Above all: typing capitals, how long covers take, and page turns with a picture.
+
 ## 1.0.0 - 26 December 2026
 
 First release.

@@ -48,3 +48,5 @@ uint32_t book_page_end(void);        // offset of the first character after the 
 unsigned book_current_section(void);
 // Decodes the page's image to exactly image_w x image_h pixels. Caller frees.
 uint16_t *book_image(void);
+// The cover at exactly w x h pixels, or NULL. Loses the current place: call it before book_goto().
+uint16_t *book_cover(unsigned w, unsigned h);

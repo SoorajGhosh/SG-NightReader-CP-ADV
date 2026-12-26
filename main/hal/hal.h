@@ -13,10 +13,13 @@ typedef struct { key_code_t code; char ch; } hal_key_t;
 // Lights the screen first, then reports each step through `status` as it starts.
 // Returns NULL on success, else a message to show.
 const char *hal_init(void (*status)(const char *step));
+const char *hal_version(void);
 void hal_trace(const char *step);        // remembered across a crash, to name its cause
 void hal_present(int y, int rows, const uint16_t *pixels);
 void hal_backlight(unsigned level);      // 0 = off, 1..BRIGHTNESS_LEVELS
 bool hal_key(hal_key_t *out);
+// While typing, ; , . / are letters like any other (arrows with Fn) and Aa gives capitals.
+void hal_typing(bool on);
 int hal_battery(void);                   // percent, or -1 when unknown
 bool hal_sd_mount(void);
 void hal_sd_unmount(void);

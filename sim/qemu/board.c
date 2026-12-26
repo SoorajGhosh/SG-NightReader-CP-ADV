@@ -8,11 +8,13 @@
 #include "freertos/task.h"
 #include <stdio.h>
 #include <string.h>
-static const char *keys = "EEDDDEERRRRRRRRRRTDDRRRRRREMRXTDDDDDDRXRRLLLbTEXXXEE";
+static const char *keys = "EEWWWWWWRRRRERRcRcRRTDDDDRXRXXXLERREERREREDDERREDDEEEDDDDDWWEWEDDEEDDWWEWDEXDEREXXXXUEWRRRcRRRcRXWWW";
 static uint32_t crc;
 const char *hal_init(void (*status)(const char *)) { status("x"); return NULL; }
+const char *hal_version(void) { return "emulator"; }
 void hal_trace(const char *s) { (void)s; }
 void hal_present(int y, int rows, const uint16_t *p) { if (!y) crc = 0; for (int i = 0; i < rows * LCD_W; i++) crc = crc * 31 + p[i]; }
+void hal_typing(bool on) { (void)on; }
 void hal_backlight(unsigned l) { printf("LIGHT %u\n", l); }
 int hal_battery(void) { return 50; }
 bool hal_key(hal_key_t *o) {
@@ -21,7 +23,8 @@ bool hal_key(hal_key_t *o) {
     last = hal_ms();
     printf("screen %08lx heap free %u min %u largest %u stack left %u\n", (unsigned long)crc, (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned)uxTaskGetStackHighWaterMark(NULL));
     if (!*keys) { if (!done) puts("SCRIPT DONE"); done = true; return false; }
-    const char c = *keys++; static const char codes[] = "?EXLRUDTB"; const char *k = strchr(codes, c);
+    const char c = *keys++; if (c == 'W') return false;     // W: wait, for covers
+    static const char codes[] = "?EXLRUDTB"; const char *k = strchr(codes, c);
     printf("KEY %c\n", c); *o = k ? (hal_key_t){k - codes, 0} : (hal_key_t){KEY_CHAR, c}; return true;
 }
 bool hal_sd_mount(void) {

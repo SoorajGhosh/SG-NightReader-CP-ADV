@@ -1,0 +1,116 @@
+#pragma once
+// What the screens share. ui.c runs them; each ui_*.c file holds a few.
+#include "gfx.h"
+#include "hal.h"
+#include "library.h"
+#include "stats.h"
+#include "store.h"
+#include "theme.h"
+
+enum {
+    ROWS = 7, ROW_H = 15, LIST_TOP = 17, HINT_Y = 122, LIST_LEFT = PAGE_MARGIN + 2, LIST_RIGHT = LCD_W - 8,
+    ICON_GAP = 16
+};
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
+// All but draw and key may be NULL.
+typedef struct {
+    void (*show)(void);             // load what the screen needs: on opening it and on coming back
+    void (*hide)(void);             // give the memory back
+    void (*prepare)(void);          // just before drawing, for slow look-ups
+    void (*draw)(const colors_t *c);
+    void (*key)(hal_key_t key);
+    void (*idle)(void);             // no key for a second
+} screen_t;
+
+extern const screen_t home_screen, recent_screen;                       // ui_home.c
+extern const screen_t stats_screen, series_screen, book_stats_screen;   // ui_stats.c
+extern const screen_t welcome_screen, books_screen, categories_screen, tips_screen;     // ui_books.c
+extern const screen_t browse_screen, edit_screen, move_screen, picker_screen;           // ui_browse.c
+extern const screen_t settings_screen;                                  // ui_settings.c
+extern const screen_t theme_screen;                                     // ui_theme.c
+extern const screen_t reading_screen, menu_screen, marks_screen;        // ui_reader.c
+extern const screen_t name_screen;                                      // ui_parts.c
+
+typedef struct {
+    settings_t settings;
+    bool dirty, sd_ok;
+    int battery;
+    int strip_y;                    // the strip being drawn
+} ui_t;
+extern ui_t ui;
+
+// ---- ui.c: moving between screens and saving ----
+void ui_open(const screen_t *screen);
+void ui_back(void);
+void ui_back_to(const screen_t *screen);
+void ui_home(void);
+const screen_t *ui_screen(void);
+void ui_card_failed(void);
+void ui_toast(const char *text);
+void ui_busy(const char *text);                 // drawn at once, for work that blocks
+void ui_settings_changed(void);
+void ui_stats_changed(void);
+void ui_save(void);
+unsigned ui_pixel_percent(void);
+pair_t ui_pair(bool page);                      // the paper and ink in use, for the page or the menus
+colors_t ui_colors(bool page);
+void ui_theme_changed(void);                    // after a change of theme, picture or where it shows
+void ui_change_brightness(int step);
+
+// ---- ui_parts.c: things to draw ----
+void draw_right(int right, int y, const char *text, uint16_t color);
+void draw_middle(int center, int y, const char *text, uint16_t color);
+void draw_fitted(int x, int y, const char *text, int width, uint16_t color);
+void draw_header(const char *title, const char *right, const colors_t *c);      // right NULL = battery
+void draw_hint(const char *text, const colors_t *c);
+void draw_row(unsigned row, bool selected, icon_t icon, const char *left, const char *right, const colors_t *c);
+// A box with an icon, its name and, unless NULL, a value below.
+void draw_button(int x, int y, int w, int h, icon_t icon, int scale, const char *label, const char *value,
+                 bool selected, const colors_t *c);
+// An empty box in the middle of the screen; returns its top left corner.
+typedef struct { int x, y; } corner_t;
+corner_t draw_window(const char *title, int w, int h, const colors_t *c);
+void draw_bar(int x, int y, int w, int h, unsigned permille, uint16_t back, const colors_t *c);
+// A cover, or a coloured tile with a short label when `pixels` is NULL.
+void draw_cover(int x, int y, int w, int h, const uint16_t *pixels, const char *name, const colors_t *c);
+unsigned first_row(unsigned cursor, unsigned count, unsigned rows);
+unsigned moved_cursor(unsigned cursor, unsigned count, key_code_t key, unsigned page);
+unsigned moved_in_grid(unsigned cursor, unsigned count, unsigned columns, key_code_t key);
+int key_step(hal_key_t key);                    // -1 Left, 1 Right, 0 anything else
+void percent_text(char out[8], unsigned permille);
+void time_text(char out[16], uint32_t seconds);
+void book_title(char out[128], const char *path);       // the file name without ".epub"
+
+// A small menu over the screen. `title` and the notes are copied; the items are not.
+typedef void (*choose_fn)(unsigned item);
+void popup_open(const char *title, const char *note, const char *note2, const char *const *items, unsigned count,
+                choose_fn choose);
+void popup_now(unsigned item);                  // for a choice: marks and selects the one in use
+bool popup_active(void);
+void popup_close(void);
+void popup_draw(const colors_t *c);
+void popup_key(hal_key_t key);
+
+// Asks for a folder name. `done` runs after this screen has closed.
+void ask_name(const char *title, const char *initial, const char *note, void (*done)(const char *name));
+
+// ---- Between the screens ----
+void card_path(char out[PATH_CAP_MAX], const char *relative);   // "/Books" -> "<card>/Books"
+const char *relative_path(const char *path);
+void books_path(char out[PATH_CAP_MAX]);                        // the main books folder
+void folder_moved(const char *from, const char *to);            // absolute; updates every record
+void browse_open(const char *path, const char *title, bool hide_categories);
+void browse_edit(void);                                         // folders only, Enter edits
+void edit_open(const char *path);
+void move_open(const char *path, bool to_category);
+void picker_open(void);
+void category_ask(void);                                        // names and adds a category
+void books_chosen(const char *path);                            // a new main folder
+void book_stats_open(stat_t *stat);
+void toggle_pin(const char *path, uint32_t size);
+void reader_open(const char *path);                             // absolute
+bool reader_active(void);
+void reader_tick(bool drawn);                                   // every turn of the main loop
+void reader_sleep(void);                                        // the screen goes off, and on again
+void reader_wake(void);

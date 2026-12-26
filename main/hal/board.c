@@ -9,6 +9,7 @@
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
 #include "esp_adc/adc_oneshot.h"
+#include "esp_app_desc.h"
 #include "esp_check.h"
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -144,10 +145,15 @@ static esp_err_t kbd_init(void) {
     return kbd_write(0x02, 0x1f);
 }
 
+static bool typing;
+void hal_typing(bool on) { typing = on; }
+
 bool hal_key(hal_key_t *out) {
     static const char plain[4][15] = {"`1234567890-=\b", "\tqwertyuiop[]\\",
                                       "\0\0asdfghjkl;'\n", "\0\0\0zxcvbnm,./ "};
-    static bool fn;
+    static const char shifted[4][15] = {"`!@#$%^&*()_+\b", "\tQWERTYUIOP{}|",
+                                        "\0\0ASDFGHJKL:\"\n", "\0\0\0ZXCVBNM<>? "};
+    static bool fn, shift;
     uint8_t count, event;
     if (kbd_read(0x03, &count) != ESP_OK || !(count & 15) || kbd_read(0x04, &event) != ESP_OK) return false;
     kbd_write(0x02, 0x1f);
@@ -156,9 +162,14 @@ bool hal_key(hal_key_t *out) {
     const int row = code % 10 % 4, col = code / 10 * 2 + (code % 10 >= 4);
     const bool pressed = event & 0x80;
     if (row == 2 && col == 0) fn = pressed;
+    if (row == 2 && col == 1) shift = pressed;
     const char ch = plain[row][col];
     if (!pressed || !ch) return false;
-    // The arrows are printed on ; , . / and need no Fn: nothing here takes text.
+    // The arrows are printed on ; , . / and need Fn only while typing.
+    if (typing && !fn && strchr(";,./", ch)) {
+        *out = (hal_key_t){KEY_CHAR, shift ? shifted[row][col] : ch};
+        return true;
+    }
     key_code_t key = KEY_CHAR;
     switch (ch) {
         case '`': key = KEY_BACK; break;
@@ -171,7 +182,7 @@ bool hal_key(hal_key_t *out) {
         case '/': key = KEY_RIGHT; break;
         default: if (fn) return false;
     }
-    *out = (hal_key_t){key, ch};
+    *out = (hal_key_t){key, typing && shift && key == KEY_CHAR ? shifted[row][col] : ch};
     return true;
 }
 
@@ -220,7 +231,7 @@ bool hal_sd_mount(void) {
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
     slot.gpio_cs = SD_CS;
     slot.host_id = SPI3_HOST;
-    const esp_vfs_fat_sdmmc_mount_config_t config = {.format_if_mount_failed = false, .max_files = 4};
+    const esp_vfs_fat_sdmmc_mount_config_t config = {.format_if_mount_failed = false, .max_files = 6};
     static const int khz[] = {20000, 10000, 4000};
     for (unsigned i = 0; i < sizeof(khz) / sizeof(khz[0]); i++) {
         sdmmc_host_t host = SDSPI_HOST_DEFAULT();
@@ -251,6 +262,8 @@ void hal_sleep(unsigned ms) {
 // Survives a crash or restart, but not a power cut.
 static RTC_NOINIT_ATTR struct { uint32_t magic; char step[40]; } trace;
 enum { TRACE_MAGIC = 0x4e52744b };
+
+const char *hal_version(void) { return esp_app_get_description()->version; }
 
 void hal_trace(const char *step) {
     trace.magic = TRACE_MAGIC;

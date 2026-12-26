@@ -1,14 +1,14 @@
 #!/bin/bash
 # Runs the reader on an emulated ESP32-S3 with real memory limits (no display, keyboard or SD).
 # Usage, with ESP-IDF exported and qemu-xtensa installed:
-#   bash sim/qemu/run.sh BOOK.epub [seconds]
+#   bash sim/qemu/run.sh BOOK.epub|BOOKS_FOLDER [seconds]
 set -e
 here=$(cd "$(dirname "$0")" && pwd); project=$here/../..; book=$(realpath "$1"); seconds=${2:-60}
-work=${QEMU_WORK:-/tmp/nightreader-qemu}; mkdir -p "$work/vol/ebooks/books"
+work=${QEMU_WORK:-/tmp/nightreader-qemu}; rm -rf "$work/vol"; mkdir -p "$work/vol/ebooks/books"
 cp -r "$project"/{main,third_party,CMakeLists.txt,partitions.csv,sdkconfig.defaults} "$work"
 cd "$work"
 cp "$here/board.c" main/hal/board.c
-cp "$book" vol/ebooks/books/book.epub
+if [ -d "$book" ]; then cp -r "$book"/* vol/ebooks/; else cp "$book" vol/ebooks/books/book.epub; fi
 sed -i 's/esp_adc esp_timer/esp_timer wear_levelling/' main/CMakeLists.txt
 sed -i 's/CONSOLE_USB_SERIAL_JTAG/CONSOLE_UART_DEFAULT/' sdkconfig.defaults
 echo 'storage,data,fat,0x190000,0x600000' >> partitions.csv

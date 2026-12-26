@@ -48,6 +48,30 @@ void gfx_fill(int x, int y, int w, int h, uint16_t color) {
         for (int px = left; px < right; px++) strip[(py - strip_y) * LCD_W + px] = color;
 }
 
+void gfx_box(int x, int y, int w, int h, uint16_t color) {
+    gfx_fill(x, y, w, 1, color);
+    gfx_fill(x, y + h - 1, w, 1, color);
+    gfx_fill(x, y, 1, h, color);
+    gfx_fill(x + w - 1, y, 1, h, color);
+}
+
+void gfx_icon(int x, int y, icon_t icon, int scale, uint16_t color) {
+    if (icon < 0 || y >= strip_y + strip_rows || y + 12 * scale <= strip_y) return;
+    for (int row = 0; row < 12; row++)
+        for (int col = 0; col < 12; col++)
+            if (icons[icon][row] >> (11 - col) & 1) gfx_fill(x + col * scale, y + row * scale, scale, scale, color);
+}
+
+uint16_t gfx_dim(uint16_t p, unsigned percent) {
+    return (p >> 11) * percent / 100 << 11 | (p >> 5 & 63) * percent / 100 << 5 | (p & 31) * percent / 100;
+}
+
+uint16_t gfx_mix(uint16_t a, uint16_t b, unsigned share) {
+    const unsigned rest = 256 - share;
+    return ((a >> 11) * rest + (b >> 11) * share) >> 8 << 11 |
+           ((a >> 5 & 63) * rest + (b >> 5 & 63) * share) >> 8 << 5 | ((a & 31) * rest + (b & 31) * share) >> 8;
+}
+
 void gfx_image(int x, int y, int w, int h, const uint16_t *pixels) {
     for (int row = 0; row < h; row++) {
         const int py = y + row - strip_y;

@@ -25,7 +25,7 @@ On Linux or WSL:
 |---|---|---|
 | Simulator | `bash sim/build.sh`, then `sim/out/sim SD_FOLDER SHOT_DIR KEYS` | UI bugs, memory errors; saves screenshots |
 | Layout check | `sim/out/soak 100 books/*.epub` | Lost text, wrong pages |
-| Emulator | `bash sim/qemu/run.sh BOOK.epub` | Crashes and memory limits on the real CPU |
+| Emulator | `bash sim/qemu/run.sh BOOK.epub` (or a folder of books) | Crashes and memory limits on the real CPU |
 
 The emulator needs `idf_tools.py install qemu-xtensa` and, on Ubuntu, `libslirp0`. It cannot emulate the
 display, keyboard, SD card or battery reading, so changes to `main/hal/board.c` must be tried on the device.
