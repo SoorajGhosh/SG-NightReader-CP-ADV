@@ -1,0 +1,15 @@
+# Third-party work
+
+| Part | Where | Author | Licence |
+|---|---|---|---|
+| [cardputer-adv-pocketjs](https://github.com/dj-oyu/cardputer-adv-pocketjs) | `main/epub/`, `tools/make_jpfont.py`; pins and startup sequence in `main/hal/board.c` | dj-oyu | [MIT](third_party/LICENSE-cardputer-adv-pocketjs.txt) |
+| [NanoSVG](https://github.com/memononen/nanosvg) | `third_party/nanosvg/` | Mikko Mononen | [zlib](third_party/nanosvg/LICENSE.txt) |
+| Shinonome 0.9.11 font | `main/font_latin.h` | /efont/ Electronic Font Open Laboratory | Public domain |
+
+**Changes to the originals:** `epub.c` and `epub.h` have small additions, described in
+[docs/CONTEXT.md](docs/CONTEXT.md). The font is a Latin subset with added book punctuation.
+The other files in `main/epub/`, `make_jpfont.py` and NanoSVG are unmodified.
+
+The built firmware also contains [ESP-IDF](https://github.com/espressif/esp-idf) (Apache-2.0) and libraries
+that come with it, such as FreeRTOS, FatFs and miniz. Their licences are listed in
+[ESP-IDF's copyright notes](https://docs.espressif.com/projects/esp-idf/en/v6.0.1/esp32s3/COPYRIGHT.html).

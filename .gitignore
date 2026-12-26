@@ -1,0 +1,13 @@
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+sim/out/
+__pycache__/
+*.bin
+*.epub
+# Mockups for the next big update, kept on the PC for now.
+screens/
+
+# Local agent settings.
+CLAUDE.md

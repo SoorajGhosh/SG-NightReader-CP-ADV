@@ -1,0 +1,15 @@
+#!/bin/bash
+# Builds the PC tests. Needs gcc, zlib and libjpeg
+# (Ubuntu: apt install build-essential zlib1g-dev libjpeg-dev).
+#   bash sim/build.sh
+#   sim/out/sim SD_FOLDER SHOT_DIR KEYS      drive the UI (key letters are in sim.c)
+#   sim/out/soak 100 /path/to/*.epub         check layout of whole books at 100% text
+set -e
+cd "$(dirname "$0")"
+mkdir -p out
+main=../main
+include="-I$main -I$main/hal -I$main/epub"
+decoders=$(printf "$main/epub/%s.c " epub epub_css epub_png epub_svg pjpg_detail pjpg_preview)
+libs="-lz -lm -ljpeg"
+gcc -O1 -g -w -fsanitize=address,undefined $include sim.c jpeg.c $main/{ui,book,library,store,gfx}.c $decoders $libs -o out/sim
+gcc -O2 -w $include soak.c jpeg.c $main/{book,gfx}.c $decoders $libs -o out/soak
