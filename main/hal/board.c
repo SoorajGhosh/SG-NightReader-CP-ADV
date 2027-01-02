@@ -156,7 +156,7 @@ void hal_typing(bool on) { typing = on; }
 bool hal_key(hal_key_t *out) {
     static const char plain[4][15] = {"`1234567890-=\b", "\tqwertyuiop[]\\",
                                       "\0\0asdfghjkl;'\n", "\0\0\0zxcvbnm,./ "};
-    static const char shifted[4][15] = {"`!@#$%^&*()_+\b", "\tQWERTYUIOP{}|",
+    static const char shifted[4][15] = {"~!@#$%^&*()_+\b", "\tQWERTYUIOP{}|",
                                         "\0\0ASDFGHJKL:\"\n", "\0\0\0ZXCVBNM<>? "};
     static bool fn, shift;
     uint8_t count, event;
@@ -170,8 +170,8 @@ bool hal_key(hal_key_t *out) {
     if (row == 2 && col == 1) shift = pressed;
     const char ch = plain[row][col];
     if (!pressed || !ch) return false;
-    // The arrows are printed on ; , . / and need Fn only while typing.
-    if (typing && !fn && strchr(";,./", ch)) {
+    // The arrows are printed on ; , . / and need Fn only while typing. Esc is on `, so only ~ can be typed.
+    if (typing && !fn && (strchr(";,./", ch) || (shift && ch == '`'))) {
         *out = (hal_key_t){KEY_CHAR, shift ? shifted[row][col] : ch};
         return true;
     }
@@ -345,6 +345,11 @@ int hal_battery(void) {
 
 // ---- microSD ---------------------------------------------------------------
 
+uint64_t hal_sd_free(void) {
+    uint64_t total, left;
+    return esp_vfs_fat_info(SD_ROOT, &total, &left) == ESP_OK ? left : 0;
+}
+
 bool hal_sd_mount(void) {
     static bool bus_ready;
     if (card) return true;
@@ -357,7 +362,7 @@ bool hal_sd_mount(void) {
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
     slot.gpio_cs = SD_CS;
     slot.host_id = SPI3_HOST;
-    const esp_vfs_fat_sdmmc_mount_config_t config = {.format_if_mount_failed = false, .max_files = 6};
+    const esp_vfs_fat_sdmmc_mount_config_t config = {.format_if_mount_failed = false, .max_files = 8};
     static const int khz[] = {20000, 10000, 4000};
     for (unsigned i = 0; i < sizeof(khz) / sizeof(khz[0]); i++) {
         sdmmc_host_t host = SDSPI_HOST_DEFAULT();
@@ -407,7 +412,7 @@ static void report_crash(void (*status)(const char *step)) {
     vTaskDelay(pdMS_TO_TICKS(6000));
 }
 
-const char *hal_init(void (*status)(const char *step)) {
+const char *hal_start(void (*status)(const char *step)) {
     lcd_init();
     // Clear the panel's power-on noise before the light comes up.
     static const uint16_t black[LCD_W];

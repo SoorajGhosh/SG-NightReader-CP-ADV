@@ -5,7 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SAVE_DELAY_MS = 3000, TOAST_MS = 1300, BATTERY_MS = 30000, IDLE_MS = 1000, MAX_DEPTH = 10 };
+enum { SAVE_DELAY_MS = 3000, TOAST_MS = 1300, BATTERY_MS = 30000, IDLE_MS = 1000, MAX_DEPTH = 10,
+       ROLL_WAIT_MS = 1200, ROLL_MS = 30 };       // before a long title moves and at its end; for each pixel
 
 ui_t ui;
 static struct {
@@ -15,6 +16,11 @@ static struct {
     bool settings_unsaved, stats_unsaved, asleep;
     int64_t touched, changed, toast_until, battery_read;
     char toast[48];
+    struct {
+        int y, hidden, shown;           // of the long title on the screen; hidden 0 = none
+        int64_t since, now;
+        bool covered;                   // by the small menu
+    } roll;
 } run;
 
 // ---- Brightness and colours --------------------------------------------------
@@ -154,22 +160,37 @@ void ui_toast(const char *text) {
     ui.dirty = true;
 }
 
+static int rolled(int64_t now) {
+    const int way = run.roll.hidden * ROLL_MS, at = (now - run.roll.since) % (way + 2 * ROLL_WAIT_MS) - ROLL_WAIT_MS;
+    return at < 0 ? 0 : at < way ? at / ROLL_MS : run.roll.hidden;
+}
+
+int ui_roll(int y, int hidden) {
+    if (run.roll.covered) return -1;
+    run.roll.y = y;
+    run.roll.hidden = hidden;
+    return run.roll.shown = rolled(run.roll.now);
+}
+
 static bool picture_wanted(bool page) {
     return ui.sd_ok && picture_ready() && ui.settings.picture_on & (page ? PICTURE_PAGE : PICTURE_APP);
 }
 
-static void draw(void) {
+static void draw_rows(int top, int end) {
     const bool page = reader_active();
     const bool picture = picture_wanted(page);
     colors_t c = ui_colors(page);
     if (picture) c.muted = gfx_mix(c.muted, c.ink, 110);        // soft text needs more strength on a picture
     // Text needs a calmer background on a page than on a menu.
     const unsigned strength = ui.settings.picture_strength * ui_pixel_percent() / (page ? 200 : 100);
-    for (int y = 0; y < LCD_H; y += STRIP_H) {
+    for (int y = top; y < end; y += STRIP_H) {
+        const int rows = end - y < STRIP_H ? end - y : STRIP_H;
         ui.strip_y = y;
-        gfx_begin(run.strip, y, STRIP_H, c.paper);
-        if (picture) picture_draw(run.strip, y, STRIP_H, strength);
+        gfx_begin(run.strip, y, rows, c.paper);
+        if (picture) picture_draw(run.strip, y, rows, strength);
+        run.roll.covered = popup_active();
         ui_screen()->draw(&c);
+        run.roll.covered = false;
         if (popup_active()) popup_draw(&c);
         if (run.toast_until) {
             const int width = gfx_width(run.toast, strlen(run.toast), 100) + 16, x = (LCD_W - width) / 2;
@@ -177,8 +198,21 @@ static void draw(void) {
             gfx_fill(x, 56, width, 20, c.paper);
             gfx_text(x + 8, 60, run.toast, c.ink, 100);
         }
-        hal_present(y, STRIP_H, run.strip);
+        hal_present(y, rows, run.strip);
     }
+}
+
+static void draw(void) {
+    run.roll.hidden = 0;
+    run.roll.now = hal_ms();
+    draw_rows(0, LCD_H);
+}
+
+// Only the rows of the long title, so the rest costs nothing.
+static void draw_roll(int64_t now) {
+    if (!run.roll.hidden || rolled(now) == run.roll.shown) return;
+    run.roll.now = now;
+    draw_rows(run.roll.y, run.roll.y + FONT_CELL);
 }
 
 void ui_busy(const char *text) {
@@ -229,7 +263,7 @@ void ui_start(void) {
     books_path(books);
     if (ui.sd_ok && (!ui.settings.books[0] || !path_exists(books))) ui_open(&welcome_screen);
     hal_backlight(ui.settings.brightness);
-    run.touched = hal_ms();
+    run.touched = run.roll.since = hal_ms();
 }
 
 static void run_timers(int64_t now) {
@@ -258,7 +292,7 @@ void ui_step(void) {
     hal_key_t key;
     bool pressed = false;
     while (hal_key(&key)) {
-        run.touched = hal_ms();
+        run.touched = run.roll.since = hal_ms();
         pressed = true;
         if (run.asleep) {                               // the waking key does nothing else
             run.asleep = false;
@@ -277,8 +311,9 @@ void ui_step(void) {
         ui.dirty = false;
         if (ui.sd_ok && ui_screen()->prepare) ui_screen()->prepare();
         draw();
-    }
+    } else if (!run.asleep) draw_roll(now);
     reader_tick(drawing);
+    if (ui.sd_ok && ui_screen()->tick) ui_screen()->tick();
     if (ui.sd_ok && !run.asleep && !popup_active() && now - run.touched > IDLE_MS && ui_screen()->idle) ui_screen()->idle();
     if (!pressed) hal_sleep(run.asleep ? 60 : 10);
 }

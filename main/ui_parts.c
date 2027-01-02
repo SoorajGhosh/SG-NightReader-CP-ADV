@@ -25,6 +25,14 @@ void draw_fitted(int x, int y, const char *text, int width, uint16_t color) {
     gfx_text(x, y, shortened, color, 100);
 }
 
+void draw_rolling(int x, int y, const char *text, int width, uint16_t color) {
+    const int hidden = gfx_width(text, strlen(text), 100) - width, rolled = hidden > 0 ? ui_roll(y, hidden) : -1;
+    if (rolled < 0) return draw_fitted(x, y, text, width, color);
+    gfx_clip(x, x + width);
+    gfx_text(x - rolled, y, text, color, 100);
+    gfx_clip(0, LCD_W);
+}
+
 void percent_text(char out[8], unsigned permille) { snprintf(out, 8, "%u%%", (permille + 5) / 10); }
 
 void time_text(char out[16], uint32_t seconds) {
@@ -60,7 +68,7 @@ void draw_row(unsigned row, bool selected, icon_t icon, const char *left, const 
     if (selected) gfx_fill(3, y - 1, LCD_W - 6, ROW_H - 1, c->select);
     gfx_icon(LIST_LEFT, y, icon, 1, c->ink);
     const int x = LIST_LEFT + (icon == ICON_NONE ? 0 : ICON_GAP);
-    draw_fitted(x, y, left, LIST_RIGHT - 8 - gfx_width(right, strlen(right), 100) - x, c->ink);
+    (selected ? draw_rolling : draw_fitted)(x, y, left, LIST_RIGHT - 8 - gfx_width(right, strlen(right), 100) - x, c->ink);
     draw_right(LIST_RIGHT, y, right, c->muted);
 }
 
@@ -178,7 +186,7 @@ int key_step(hal_key_t key) { return key.code == KEY_LEFT ? -1 : key.code == KEY
 // ---- Small menu --------------------------------------------------------------
 
 static struct {
-    char title[48], note[2][48];
+    char title[128], note[2][48];
     const char *items[6];
     unsigned count, cursor;
     int now;                    // the item in use, or -1
@@ -222,7 +230,7 @@ void popup_draw(const colors_t *c) {
     const int w = width + 16, h = 22 + (popup.count + notes + choice) * 14, x = (LCD_W - w) / 2, y = (LCD_H - h) / 2 - 2;
     gfx_box(x - 1, y - 1, w + 2, h + 2, c->muted);
     gfx_fill(x, y, w, h, c->paper);
-    draw_fitted(x + 8, y + 3, popup.title, width, c->muted);
+    draw_rolling(x + 8, y + 3, popup.title, width, c->muted);
     int line = y + 18;
     for (unsigned i = 0; i < notes; i++, line += 14) gfx_text(x + 8, line, popup.note[i], c->muted, 100);
     for (unsigned i = 0; i < popup.count; i++, line += 14) {
@@ -246,16 +254,26 @@ void popup_key(hal_key_t key) {
 // ---- Typing a name -----------------------------------------------------------
 
 static struct {
-    char title[48], note[48], text[FOLDER_NAME];
+    char title[64], note[48], text[64];
+    unsigned size;                      // of `text` in use
+    bool password;
     void (*done)(const char *name);
 } name;
 
 void ask_name(const char *title, const char *initial, const char *note, void (*done)(const char *)) {
     snprintf(name.title, sizeof(name.title), "%s", title);
     snprintf(name.note, sizeof(name.note), "%s", note);
-    snprintf(name.text, sizeof(name.text), "%s", strlen(initial) < sizeof(name.text) ? initial : "");
+    name.size = FOLDER_NAME;
+    name.password = false;
+    snprintf(name.text, sizeof(name.text), "%s", strlen(initial) < name.size ? initial : "");
     name.done = done;
     ui_open(&name_screen);
+}
+
+void ask_password(const char *title, void (*done)(const char *)) {
+    ask_name(title, "", "It is kept on the SD card.", done);
+    name.size = sizeof(name.text);
+    name.password = true;
 }
 
 static void name_show(void) { hal_typing(true); }
@@ -263,13 +281,15 @@ static void name_hide(void) { hal_typing(false); }
 
 static void name_draw(const colors_t *c) {
     draw_header(name.title, NULL, c);
-    gfx_text(LIST_LEFT, 24, "Folder name", c->ink, 100);
+    gfx_text(LIST_LEFT, 24, name.password ? "Password" : "Folder name", c->ink, 100);
     gfx_box(LIST_LEFT, 40, LCD_W - 2 * LIST_LEFT, 20, c->muted);
-    const int x = gfx_text(13, 44, name.text, c->ink, 100);
+    const char *shown = name.text;                      // the end of a long one
+    while (gfx_width(shown, strlen(shown), 100) > LCD_W - 2 * LIST_LEFT - 12) shown++;
+    const int x = gfx_text(13, 44, shown, c->ink, 100);
     gfx_fill(x + 1, 43, 1, 14, c->ink);
     gfx_text(LIST_LEFT, 68, name.note, c->muted, 100);
     gfx_text(LIST_LEFT, 82, "Aa for capitals.", c->muted, 100);
-    draw_hint("Type  Enter save  Esc cancel", c);
+    draw_hint(name.password ? "Type  Enter join  Esc cancel" : "Type  Enter save  Esc cancel", c);
 }
 
 static void name_key(hal_key_t key) {
@@ -280,14 +300,15 @@ static void name_key(hal_key_t key) {
         while (n && utf8_is_cont(name.text[n - 1])) n--;
         if (n) name.text[n - 1] = 0;
     } else if (key.code == KEY_CHAR) {
-        if (strchr("\\/:*?\"<>|", key.ch)) return ui_toast("Not allowed in a folder name");
-        if ((!n && (key.ch == ' ' || key.ch == '.')) || n + 1 >= sizeof(name.text)) return;
+        if (!name.password && strchr("\\/:*?\"<>|", key.ch)) return ui_toast("Not allowed in a folder name");
+        if ((!n && !name.password && (key.ch == ' ' || key.ch == '.')) || n + 1 >= name.size) return;
         name.text[n] = key.ch;
         name.text[n + 1] = 0;
     } else if (key.code == KEY_ENTER) {
-        while (n && (name.text[n - 1] == ' ' || name.text[n - 1] == '.')) name.text[--n] = 0;   // FAT drops these
-        if (!n) return ui_toast("Type a name first");
-        char chosen[FOLDER_NAME];
+        while (!name.password && n && (name.text[n - 1] == ' ' || name.text[n - 1] == '.')) name.text[--n] = 0;   // FAT drops these
+        if (!n) return ui_toast(name.password ? "Type the password first" : "Type a name first");
+        if (name.password && n < 8) return ui_toast("It has 8 characters or more");
+        char chosen[sizeof(name.text)];
         strcpy(chosen, name.text);
         ui_back();
         name.done(chosen);

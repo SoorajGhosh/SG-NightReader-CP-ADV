@@ -80,7 +80,7 @@ static void files_draw(const colors_t *c) {
         if (file) size_text(right, entry->size);
         if (i == files.cursor) gfx_fill(3, y - 1, 153, ROW_H - 1, c->select);
         gfx_icon(LIST_LEFT, y, file ? files.kind->icon : ICON_FOLDER, 1, c->ink);
-        draw_fitted(LIST_LEFT + ICON_GAP, y, entry ? entry->name : ".. up", 122 - gfx_width(right, strlen(right), 100), c->ink);
+        (i == files.cursor ? draw_rolling : draw_fitted)(LIST_LEFT + ICON_GAP, y, entry ? entry->name : ".. up", 122 - gfx_width(right, strlen(right), 100), c->ink);
         draw_right(152, y, right, c->muted);
     }
     const entry_t *entry = files_entry();

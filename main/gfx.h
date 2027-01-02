@@ -11,6 +11,8 @@ void gfx_fill(int x, int y, int w, int h, uint16_t color);
 void gfx_box(int x, int y, int w, int h, uint16_t color);
 void gfx_icon(int x, int y, icon_t icon, int scale, uint16_t color);
 void gfx_image(int x, int y, int w, int h, const uint16_t *pixels);
+// Text shows only between these columns, until gfx_clip(0, LCD_W).
+void gfx_clip(int left, int right);
 // `percent` scales the 6x12 face. Returns the pen position after the text.
 int gfx_text(int x, int y, const char *s, uint16_t color, unsigned percent);
 unsigned gfx_advance(uint32_t cp, unsigned percent);

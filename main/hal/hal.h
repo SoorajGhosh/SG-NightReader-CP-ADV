@@ -12,7 +12,7 @@ typedef struct { key_code_t code; char ch; } hal_key_t;
 
 // Lights the screen first, then reports each step through `status` as it starts.
 // Returns NULL on success, else a message to show.
-const char *hal_init(void (*status)(const char *step));
+const char *hal_start(void (*status)(const char *step));     // not hal_init: the Wi-Fi library has one
 const char *hal_version(void);
 void hal_trace(const char *step);        // remembered across a crash, to name its cause
 void hal_present(int y, int rows, const uint16_t *pixels);
@@ -30,3 +30,14 @@ void hal_sd_unmount(void);
 const char *hal_sd_root(void);
 int64_t hal_ms(void);
 void hal_sleep(unsigned ms);
+uint64_t hal_sd_free(void);              // bytes; slow the first time on a large card
+
+// Wi-Fi. Either joins a network or makes one; scanning ends both. No memory is used while it is off.
+typedef enum { WIFI_OFF, WIFI_JOINING, WIFI_READY, WIFI_FAILED } hal_wifi_t;
+typedef struct { char name[33]; uint8_t strength; bool locked; } hal_network_t;     // strength: 1 to 3
+unsigned hal_wifi_scan(hal_network_t *out, unsigned most);      // takes a few seconds; strongest first
+bool hal_wifi_join(const char *name, const char *password);
+bool hal_wifi_host(const char *name, const char *password);     // the password has 8 characters or more
+hal_wifi_t hal_wifi_state(char address[16], unsigned *guests);  // guests: devices on the network it makes
+void hal_wifi_off(void);
+uint32_t hal_dice(void);                 // a random number, at its best once Wi-Fi has been on

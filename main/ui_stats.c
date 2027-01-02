@@ -59,7 +59,7 @@ static void stats_draw(const colors_t *c) {
         char title[128];
         if (selected) gfx_fill(3, y - 1, LCD_W - 6, ROW_H - 1, c->select);
         book_title(title, all.books[i]->path);
-        draw_fitted(LIST_LEFT, y, title, 112, c->ink);
+        (selected ? draw_rolling : draw_fitted)(LIST_LEFT, y, title, 112, c->ink);
         draw_bar(126, y + 4, 74, 5, all.books[i]->permille, selected ? c->paper : c->select, c);
         percent_text(text, all.books[i]->permille);
         draw_right(LIST_RIGHT, y, text, c->ink);

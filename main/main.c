@@ -26,7 +26,7 @@ static void status(const char *step) {
 }
 
 static void reader_task(void *unused) {
-    const char *failure = hal_init(status);
+    const char *failure = hal_start(status);
     if (failure) {
         show(failure);
         vTaskDelete(NULL);

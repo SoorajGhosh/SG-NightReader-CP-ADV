@@ -19,17 +19,62 @@ static struct {
     unsigned cursor, tiles_first;
     uint16_t *tiles[GRID];
     bool tiles_ready;
+    char select[128];               // to find again after a change of order
 } browse;
 
 static bool grid(void) { return ui.settings.grid && !browse.folders_only; }
 
 static bool is_books_root(const char *path) { return !strcmp(relative_path(path), ui.settings.books); }
 
-static bool is_category(const char *path) {
+bool is_category(const char *path) {
     char parent[PATH_CAP_MAX];
     snprintf(parent, sizeof(parent), "%s", path);
     path_parent(parent);
     return is_books_root(parent) && store_category(&ui.settings, path_name(path)) >= 0;
+}
+
+// ---- Changes, from here and from the web page ---------------------------------
+
+static void drop_category(const char *name) {
+    settings_t *s = &ui.settings;
+    const int at = store_category(s, name);
+    if (at < 0) return;
+    s->categories--;
+    memmove(s->category[at], s->category[at + 1], (s->categories - at) * FOLDER_NAME);
+    ui_settings_changed();
+}
+
+// The card ignores case, so "oz" to "Oz" finds itself: that goes through another name.
+static bool rename_path(const char *from, const char *to) {
+    if (strcasecmp(from, to)) return !rename(from, to);
+    char between[PATH_CAP_MAX], parent[PATH_CAP_MAX];
+    strcpy(parent, from);
+    path_parent(parent);
+    if (!path_join(between, parent, "renaming~") || rename(from, between)) return false;
+    if (!rename(between, to)) return true;
+    rename(between, from);
+    return false;
+}
+
+const char *path_move(const char *from, const char *to) {
+    char parent[PATH_CAP_MAX];
+    strcpy(parent, to);
+    path_parent(parent);
+    const bool category = is_category(from), stays = is_books_root(parent);
+    if (category && stays && strlen(path_name(to)) >= FOLDER_NAME) return "Its name is too long: 31 letters";
+    if (strcasecmp(from, to) && path_exists(to)) return "That name is already used there";
+    if (!rename_path(from, to)) return "The card did not accept it";
+    if (category && stays) strcpy(ui.settings.category[store_category(&ui.settings, path_name(from))], path_name(to));
+    else if (category) drop_category(path_name(from));
+    folder_moved(from, to);
+    return NULL;
+}
+
+const char *folder_delete(const char *path) {
+    const bool category = is_category(path);
+    if (rmdir(path)) return "It is not empty";
+    if (category) drop_category(path_name(path));
+    return NULL;
 }
 
 // ---- Grid pictures -----------------------------------------------------------
@@ -100,6 +145,9 @@ static void browse_show(void) {
         strcpy(browse.path, browse.base);           // the folder has gone
         library_open(browse.path, what, NULL);
     }
+    const int found = browse.select[0] ? library_find(browse.select) : -1;
+    if (found >= 0) browse.cursor = found;
+    browse.select[0] = 0;
     if (browse.cursor >= library_count()) browse.cursor = library_count() ? library_count() - 1 : 0;
 }
 
@@ -194,7 +242,7 @@ static void browse_draw(const colors_t *c) {
             entry_note(right, entry);
             draw_row(i - first, i == browse.cursor, icon_for(entry), name, right, c);
         }
-        draw_hint(browse.folders_only ? "Enter edit  Right look inside" : "Enter open  V grid  Tab more", c);
+        draw_hint(browse.folders_only ? "Enter edit  Right look inside" : "Enter open  V grid  O order  Tab more", c);
         return;
     }
     const unsigned first = browse.cursor / GRID * GRID;
@@ -207,9 +255,9 @@ static void browse_draw(const colors_t *c) {
     char name[128];
     book_title(name, entry->name);
     entry_note(right, entry);
-    draw_fitted(LIST_LEFT, 109, name, LIST_RIGHT - LIST_LEFT - 8 - gfx_width(right, strlen(right), 100), c->ink);
+    draw_rolling(LIST_LEFT, 109, name, LIST_RIGHT - LIST_LEFT - 8 - gfx_width(right, strlen(right), 100), c->ink);
     draw_right(LIST_RIGHT, 109, right, c->ink);
-    draw_hint("Enter open  V list  Tab more", c);
+    draw_hint("Enter open  V list  O order  Tab more", c);
 }
 
 static void open_entry(entry_t *entry) {
@@ -220,6 +268,17 @@ static void open_entry(entry_t *entry) {
     else reader_open(path);
 }
 
+static void arrange(void) {
+    char path[PATH_CAP_MAX], name[sizeof(browse.select)];
+    snprintf(name, sizeof(name), "%s", library_entry(browse.cursor)->name);
+    strcpy(path, browse.path);
+    strcpy(browse.select, name);
+    // Categories are not in that list, so the row is another one there.
+    unsigned skipped = 0;
+    for (unsigned i = 0; i < browse.cursor; i++) skipped += category_entry(library_entry(i));
+    order_open(path, browse.cursor - skipped);
+}
+
 static void book_option(unsigned item) {
     char path[PATH_CAP_MAX];
     snprintf(path, sizeof(path), "%s", browse.chosen);
@@ -227,6 +286,7 @@ static void book_option(unsigned item) {
     switch (item) {
         case 0: open_entry(entry); break;
         case 1: case 2: move_open(path, item == 1); break;
+        case 3: arrange(); break;
         default:
             entry_path(path, entry);
             toggle_pin(relative_path(path), entry->size);
@@ -240,7 +300,7 @@ static void options(entry_t *entry) {
     char path[PATH_CAP_MAX], title[128];
     entry_path(path, entry);
     const stat_t *stat = stats_find(relative_path(path), entry->size);
-    const char *const items[] = {"Read", "Move to category", "Move to series", stat && stat->pinned ? "Unpin from Recent" : "Pin in Recent"};
+    const char *const items[] = {"Read", "Move to category", "Move to series", "Change order", stat && stat->pinned ? "Unpin from Recent" : "Pin in Recent"};
     book_title(title, entry->name);
     popup_open(title, NULL, NULL, items, COUNT(items), book_option);
 }
@@ -262,6 +322,7 @@ static void browse_key(hal_key_t key) {
         return;
     }
     if (!library_count()) return;
+    if (key.ch == 'o' && !browse.folders_only) return arrange();
     entry_t *entry = library_entry(browse.cursor);
     if (browse.folders_only) {
         char path[PATH_CAP_MAX];
@@ -288,10 +349,10 @@ void toggle_pin(const char *path, uint32_t size) {
 
 // ---- Editing a folder --------------------------------------------------------
 
-typedef enum { EDIT_RENAME, EDIT_CATEGORY, EDIT_MOVE, EDIT_DELETE } edit_t;
+typedef enum { EDIT_RENAME, EDIT_ORDER, EDIT_CATEGORY, EDIT_MOVE, EDIT_DELETE } edit_t;
 static struct {
     char path[PATH_CAP_MAX];
-    edit_t rows[4];
+    edit_t rows[5];
     unsigned count, cursor, books;
 } edit;
 
@@ -307,6 +368,7 @@ static void edit_show(void) {
     path_parent(parent);
     edit.count = 0;
     edit.rows[edit.count++] = EDIT_RENAME;
+    edit.rows[edit.count++] = EDIT_ORDER;
     if (is_books_root(parent)) edit.rows[edit.count++] = EDIT_CATEGORY;
     if (!is_category(edit.path)) edit.rows[edit.count++] = EDIT_MOVE;
     edit.rows[edit.count++] = EDIT_DELETE;
@@ -323,13 +385,14 @@ static void edit_draw(const colors_t *c) {
         const bool selected = i == edit.cursor;
         switch (edit.rows[i]) {
             case EDIT_RENAME: draw_row(i, selected, ICON_EDIT, "Rename", "", c); break;
+            case EDIT_ORDER: draw_row(i, selected, ICON_SERIES, "Change order", "books inside", c); break;
             case EDIT_CATEGORY: draw_row(i, selected, ICON_TAG, "Use as a category", is_category(edit.path) ? "< Yes >" : "< No >", c); break;
             case EDIT_MOVE: draw_row(i, selected, ICON_FOLDER, "Move to category", "", c); break;
             default: draw_row(i, selected, ICON_FOLDER, "Delete folder", "empty only", c);
         }
     }
-    gfx_text(LIST_LEFT, 88, "Books are never deleted here.", c->muted, 100);
-    gfx_text(LIST_LEFT, 102, "Your places survive a move.", c->muted, 100);
+    gfx_text(LIST_LEFT, 94, "Books are never deleted here.", c->muted, 100);
+    gfx_text(LIST_LEFT, 107, "Your places survive a move.", c->muted, 100);
     draw_hint("Enter select  Esc back", c);
 }
 
@@ -339,31 +402,10 @@ static void rename_folder(const char *name) {
     path_parent(parent);
     if (!strcmp(name, path_name(edit.path))) return;
     if (!path_join(to, parent, name)) return ui_toast("That path is too long");
-    // The card ignores case, so "oz" to "Oz" finds itself: go through another name.
-    if (!strcasecmp(name, path_name(edit.path))) {
-        char between[PATH_CAP_MAX];
-        if (!path_join(between, parent, "renaming~") || rename(edit.path, between)) return ui_toast("Could not rename it");
-        if (rename(between, to)) {
-            rename(between, edit.path);
-            return ui_toast("Could not rename it");
-        }
-    } else {
-        if (path_exists(to)) return ui_toast("That name is already used");
-        if (rename(edit.path, to)) return ui_toast("Could not rename it");
-    }
-    if (is_category(edit.path)) strcpy(ui.settings.category[store_category(&ui.settings, path_name(edit.path))], name);
-    folder_moved(edit.path, to);
+    const char *problem = path_move(edit.path, to);
+    if (problem) return ui_toast(problem);
     strcpy(edit.path, to);
     ui_toast("Renamed");
-}
-
-static void drop_category(const char *name) {
-    settings_t *s = &ui.settings;
-    const int at = store_category(s, name);
-    if (at < 0) return;
-    s->categories--;
-    memmove(s->category[at], s->category[at + 1], (s->categories - at) * FOLDER_NAME);
-    ui_settings_changed();
 }
 
 static void toggle_category(void) {
@@ -379,9 +421,8 @@ static void toggle_category(void) {
 
 static void delete_folder(unsigned item) {
     if (item != 1) return;
-    const bool category = is_category(edit.path);
-    if (rmdir(edit.path)) return ui_toast("It is not empty");
-    if (category) drop_category(path_name(edit.path));
+    const char *problem = folder_delete(edit.path);
+    if (problem) return ui_toast(problem);
     ui_back();
     ui_toast("Folder deleted");
 }
@@ -397,6 +438,7 @@ static void edit_key(hal_key_t key) {
     }
     switch (row) {
         case EDIT_RENAME: ask_name("Rename folder", path_name(edit.path), "Places and bookmarks are kept.", rename_folder); break;
+        case EDIT_ORDER: order_open(edit.path, 0); break;
         case EDIT_MOVE: move_open(edit.path, true); break;
         case EDIT_DELETE:
             popup_open("Delete this folder?", "Only an empty folder", "can be deleted.", sure, 2, delete_folder);
@@ -463,9 +505,8 @@ static void move_into(const char *folder) {
     if (!strcmp(to, move.from)) return ui_toast("It is already there");
     const size_t n = strlen(move.from);
     if (!strncmp(folder, move.from, n) && (!folder[n] || folder[n] == '/')) return ui_toast("A folder cannot go into itself");
-    if (path_exists(to)) return ui_toast("That name is already used there");
-    if (rename(move.from, to)) return ui_toast("Could not move it");
-    folder_moved(move.from, to);
+    const char *problem = path_move(move.from, to);
+    if (problem) return ui_toast(problem);
     const bool edited = !strcmp(edit.path, move.from);
     ui_back();
     if (edited && ui_screen() == &edit_screen) {

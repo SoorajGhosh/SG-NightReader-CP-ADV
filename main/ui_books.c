@@ -1,4 +1,5 @@
 // The main books folder: choosing it, its menu, categories and the folder tips.
+#include "order.h"
 #include "screens.h"
 #include <string.h>
 #include <sys/stat.h>
@@ -24,6 +25,7 @@ void folder_moved(const char *from, const char *to) {
     from = relative_path(from);
     to = relative_path(to);
     stats_moved(from, to);
+    order_moved(from, to);
     replace_prefix(ui.settings.last, sizeof(ui.settings.last), from, to);
     ui_stats_changed();
     ui_settings_changed();
@@ -112,7 +114,7 @@ static void welcome_key(hal_key_t key) {
 
 // ---- Books -------------------------------------------------------------------
 
-typedef enum { BOOKS_ALL, BOOKS_CATEGORIES, BOOKS_ADD, BOOKS_EDIT, BOOKS_CHANGE, BOOKS_TIPS, BOOKS_ITEMS } books_item_t;
+typedef enum { BOOKS_ALL, BOOKS_CATEGORIES, BOOKS_ADD, BOOKS_EDIT, BOOKS_CHANGE, BOOKS_WIFI, BOOKS_ITEMS } books_item_t;
 static struct { unsigned cursor, count; bool missing; } books;
 
 static void books_show(void) {
@@ -125,7 +127,7 @@ static void books_show(void) {
 static void books_draw(const colors_t *c) {
     static const struct { icon_t icon; const char *label; } items[BOOKS_ITEMS] = {
         {ICON_BOOKS, "All books"}, {ICON_TAG, "Categories"}, {ICON_ADD, "Add folder"},
-        {ICON_EDIT, "Edit folder"}, {ICON_HOME_FOLDER, "Main folder"}, {ICON_HELP, "Tips"}};
+        {ICON_EDIT, "Edit folder"}, {ICON_HOME_FOLDER, "Main folder"}, {ICON_WIFI, "Upload"}};
     char title[PATH_CAP_MAX + 16];
     snprintf(title, sizeof(title), "Books: SD card%s", ui.settings.books);
     draw_header(ui.settings.books[0] ? title : "Books", NULL, c);
@@ -152,17 +154,18 @@ static void add_folder(const char *name) {
 
 static void books_key(hal_key_t key) {
     if (key.code == KEY_BACK) return ui_home();
+    if (key.ch == 'w') return share_open();
     if (key.code != KEY_ENTER) {
         books.cursor = moved_in_grid(books.cursor, BOOKS_ITEMS, 3, key.code);
         return;
     }
-    if (books.cursor == BOOKS_TIPS) return ui_open(&tips_screen);
     if (books.missing || books.cursor == BOOKS_CHANGE) return ui_open(&welcome_screen);
     char path[PATH_CAP_MAX];
     books_path(path);
     switch ((books_item_t)books.cursor) {
         case BOOKS_ALL: browse_open(path, NULL, false); break;
         case BOOKS_CATEGORIES: ui_open(&categories_screen); break;
+        case BOOKS_WIFI: share_open(); break;
         case BOOKS_ADD: ask_name("Add folder", "", "For a series, or a book of its own.", add_folder); break;
         default: browse_edit();
     }
@@ -258,7 +261,7 @@ static void tips_draw(const colors_t *c) {
         {1, ICON_FOLDER, "Emma", "book in a folder"}, {1, ICON_SERIES, "Oz", "a series"},
         {2, ICON_BOOK, "Oz 01.epub", ""}, {2, ICON_BOOK, "Oz 02.epub", ""}, {1, ICON_TAG, "Sci-Fi", "a category"}};
     static const char *const notes[] = {
-        "Keep each series in one folder.", "Number the books: Oz 01, Oz 02.",
+        "Keep each series in one folder.", "Press O to put it in your order.",
         "A category can hold series too.", "Press Tab on a book to move it.",
         "Moving a book keeps your place;", "renaming its file does not."};
     draw_header("Folder tips", tips_page ? "2 of 2" : "1 of 2", c);

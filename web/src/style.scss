@@ -1,0 +1,292 @@
+// The colours of the Kookie theme, which the Cardputer starts with.
+$ground: #0f0b07;
+$panel: #1a130b;
+$raised: #281c0f;
+$line: #4a3419;
+$ink: #f3dfc2;
+$soft: #b99a72;
+$accent: #f0a040;
+$on-accent: #231302;
+$radius: 12px;
+
+@mixin row($gap: 10px) {
+  display: flex;
+  align-items: center;
+  gap: $gap;
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  background: $ground;
+  color: $ink;
+  color-scheme: dark;
+  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+main {
+  max-width: 760px;
+  margin: auto;
+  padding: 20px max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+}
+h1 {
+  font-size: 1.35rem;
+}
+h2 {
+  font-size: 1.05rem;
+}
+section {
+  margin-top: 20px;
+}
+header,
+.title {
+  @include row;
+  justify-content: space-between;
+}
+small,
+header p,
+.empty {
+  color: $soft;
+}
+small {
+  font-size: 0.85rem;
+}
+ul {
+  list-style: none;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border: 1px solid $line;
+  border-radius: $radius;
+  background: $raised;
+  min-height: 42px;
+  padding: 6px 14px;
+}
+button {
+  @include row(6px);
+  justify-content: center;
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    border-color: $soft;
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &.main {
+    background: $accent;
+    border-color: $accent;
+    color: $on-accent;
+    font-weight: 600;
+  }
+  &.round {
+    border: 0;
+    background: none;
+    padding: 0;
+    width: 42px;
+    flex: none;
+    color: $soft;
+  }
+}
+input {
+  min-width: 0;
+  flex: 1;
+  &[type='checkbox'] {
+    flex: none;
+    width: 22px;
+    min-height: 22px;
+    margin: 0 0 0 12px;
+    accent-color: $accent;
+  }
+}
+:focus-visible {
+  outline: 2px solid $accent;
+  outline-offset: 2px;
+}
+
+.alert {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: $radius;
+  background: #57200f;
+}
+.note {
+  @include row;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid $line;
+  border-radius: $radius;
+  p {
+    flex: 1 1 200px;
+  }
+}
+.empty {
+  padding: 28px 8px;
+  text-align: center;
+}
+
+.library {
+  padding: 16px;
+  border-radius: $radius;
+  background: $panel;
+  &.over {
+    outline: 2px dashed $accent;
+  }
+  ul {
+    margin-top: 12px;
+  }
+  li {
+    @include row(0);
+    border-top: 1px solid $line;
+    &.chosen {
+      background: $raised;
+    }
+  }
+}
+.row {
+  @include row(12px);
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  .icon {
+    color: $accent;
+  }
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  small {
+    white-space: nowrap;
+  }
+}
+.crumbs {
+  @include row(0);
+  flex-wrap: wrap;
+  font-size: 1.05rem;
+  button {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: $soft;
+    &::after {
+      content: '/';
+      margin: 0 6px 0 2px;
+    }
+  }
+}
+.actions {
+  @include row;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.back {
+  margin-top: 12px;
+}
+
+.uploads {
+  max-height: 300px;
+  overflow: auto;
+  li {
+    @include row;
+    min-height: 52px;
+    border-top: 1px solid $line;
+  }
+  div {
+    flex: 1;
+    min-width: 0;
+  }
+  b,
+  small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .failed small {
+    color: #ff9c7a;
+  }
+}
+.title {
+  min-height: 42px;
+}
+progress {
+  width: 100%;
+  height: 6px;
+  accent-color: $accent;
+}
+
+.code {
+  max-width: 380px;
+  padding-top: 15vh;
+  form {
+    display: grid;
+    gap: 14px;
+    margin-top: 20px;
+  }
+  input {
+    font-size: 1.6rem;
+    letter-spacing: 0.12em;
+    text-align: center;
+  }
+}
+.naming {
+  @include row;
+  flex-wrap: wrap;
+  input {
+    flex: 1 1 200px;
+  }
+}
+dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid $line;
+  border-radius: $radius;
+  background: $panel;
+  color: inherit;
+  &::backdrop {
+    background: #000a;
+  }
+  > * + * {
+    margin-top: 14px;
+  }
+}
+.places {
+  display: grid;
+  gap: 8px;
+  max-height: 45vh;
+  overflow: auto;
+  button {
+    justify-content: flex-start;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}

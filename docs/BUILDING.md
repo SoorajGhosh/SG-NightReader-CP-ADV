@@ -29,3 +29,12 @@ On Linux or WSL:
 
 The emulator needs `idf_tools.py install qemu-xtensa` and, on Ubuntu, `libslirp0`. It cannot emulate the
 display, keyboard, SD card or battery reading, so changes to `main/hal/board.c` must be tried on the device.
+
+## The web page
+
+`web/` holds the page for adding books over Wi-Fi. `npm ci && npm run build` there packs it into
+`main/web/page.html.gz`, which is part of the repository, so the firmware builds without Node.
+
+To try it without the device, run `SERVE=1 sim/out/sim SD_FOLDER SHOT_DIR wEpasswordE` (the network and its password
+are made up, see `sim/sim.c`) and open `http://localhost:8080` with the code 123456. Later runs only need the key `w`.
+`npm run dev` uses that server too.

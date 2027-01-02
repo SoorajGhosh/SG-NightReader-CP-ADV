@@ -8,11 +8,14 @@
 #include "freertos/task.h"
 #include <stdio.h>
 #include <string.h>
+#ifndef KEYS
 // First start, covers, a book in three themes, a built-in picture on a theme, a .wav from the books folder as the
 // key sound, and the book again with that sound in memory.
-static const char *keys = "EEWWWWWWRRRRERRcRcRRTDDDDRXRXXXXWRRREWRRERWEDDDDDWEWREWDREWWXXLLDWEDEDDEWEDDEWEWXXXWUEWRRRcRRRcRXWWW";
+#define KEYS "EEWWWWWWRRRRERRcRcRRTDDDDRXRXXXXWRRREWRRERWEDDDDDWEWREWDREWWXXLLDWEDEDDEWEDDEWEWXXXWUEWRRRcRRRcRXWWW"
+#endif
+static const char *keys = KEYS;
 static uint32_t crc;
-const char *hal_init(void (*status)(const char *)) { status("x"); return NULL; }
+const char *hal_start(void (*status)(const char *)) { status("x"); return NULL; }
 const char *hal_version(void) { return "emulator"; }
 void hal_trace(const char *s) { printf("TRACE %s\n", s); }
 void hal_present(int y, int rows, const uint16_t *p) { if (!y) crc = 0; for (int i = 0; i < rows * LCD_W; i++) crc = crc * 31 + p[i]; }
@@ -41,3 +44,8 @@ void hal_sd_unmount(void) {}
 const char *hal_sd_root(void) { return "/sdcard"; }
 int64_t hal_ms(void) { return esp_timer_get_time() / 1000; }
 void hal_sleep(unsigned ms) { vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1); }
+uint64_t hal_sd_free(void) {
+    uint64_t total = 0, left = 0;
+    esp_vfs_fat_info("/sdcard", &total, &left);
+    return left;
+}

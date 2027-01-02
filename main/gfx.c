@@ -10,6 +10,7 @@ typedef struct { uint16_t cp; uint8_t advance, flags; } glyph_t;
 
 static uint16_t *strip;
 static int strip_y, strip_rows;
+static int clip_left, clip_right = LCD_W;
 
 static uint32_t header(unsigned offset) {
     uint32_t value;
@@ -87,20 +88,25 @@ int gfx_width(const char *s, size_t len, unsigned percent) {
     return width;
 }
 
+void gfx_clip(int left, int right) {
+    clip_left = left;
+    clip_right = right;
+}
+
 int gfx_text(int x, int y, const char *s, uint16_t color, unsigned percent) {
     const int size = scaled(FONT_CELL, percent);
     const size_t len = strlen(s);
     if (y >= strip_y + strip_rows || y + size <= strip_y) return x;
     const int top = y > strip_y ? y : strip_y;
     const int bottom = y + size < strip_y + strip_rows ? y + size : strip_y + strip_rows;
-    for (size_t i = 0, n; i < len && x < LCD_W; i += n) {
+    for (size_t i = 0, n; i < len && x < clip_right; i += n) {
         const unsigned index = find(utf8_decode(s, len, i, &n));
         const uint8_t *bits = latin_fallback + header(20) + index * 2 * FONT_CELL;
         for (int py = top; py < bottom; py++) {
             const uint8_t *row = bits + 2 * ((py - y) * 100 / (int)percent);
-            for (int px = 0; px < size && x + px < LCD_W; px++) {
+            for (int px = 0; px < size && x + px < clip_right; px++) {
                 const int column = px * 100 / (int)percent;
-                if (x + px >= 0 && row[column / 8] & (0x80 >> (column & 7)))
+                if (x + px >= clip_left && row[column / 8] & (0x80 >> (column & 7)))
                     strip[(py - strip_y) * LCD_W + x + px] = color;
             }
         }

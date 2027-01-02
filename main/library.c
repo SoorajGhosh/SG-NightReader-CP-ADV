@@ -1,4 +1,6 @@
 #include "library.h"
+#include "hal.h"
+#include "order.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -73,7 +75,9 @@ static int natural(const char *a, const char *b) {
 
 static int compare(const void *left, const void *right) {
     const entry_t *a = left, *b = right;
-    return a->folder != b->folder ? b->folder - a->folder : natural(a->name, b->name);
+    if (a->folder != b->folder) return b->folder - a->folder;
+    if (a->place != b->place) return !a->place ? 1 : !b->place ? -1 : a->place - b->place;
+    return natural(a->name, b->name);
 }
 
 static bool ends_with(const char *name, const char *extension) {
@@ -89,6 +93,26 @@ static bool is_picture(const char *name) {
 
 static bool skipped(const char *name) {
     return name[0] == '.' || !strcmp(name, "System Volume Information");
+}
+
+static void sort(void) {
+    if (library.count) qsort(library.entries, library.count, sizeof(entry_t), compare);
+}
+
+void library_sort_by_name(void) {
+    for (unsigned i = 0; i < library.count; i++) library.entries[i].place = 0;
+    sort();
+}
+
+void library_swap(unsigned a, unsigned b) {
+    const entry_t kept = library.entries[a];
+    library.entries[a] = library.entries[b];
+    library.entries[b] = kept;
+}
+
+static void set_place(const char *name, unsigned number) {
+    const int at = library_find(name);
+    if (at >= 0) library.entries[at].place = number;
 }
 
 bool library_open(const char *path, unsigned what, const settings_t *hidden) {
@@ -118,7 +142,8 @@ bool library_open(const char *path, unsigned what, const settings_t *hidden) {
         library.entries[library.count++] = (entry_t){.name = copy, .folder = folder, .progress = -2, .books = -1};
     }
     closedir(dir);
-    if (library.count) qsort(library.entries, library.count, sizeof(entry_t), compare);
+    if (library.count) order_read(library.path + strlen(hal_sd_root()), set_place);
+    sort();
     return true;
 }
 

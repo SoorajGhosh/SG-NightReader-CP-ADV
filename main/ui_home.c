@@ -8,6 +8,7 @@
 
 static const struct { icon_t icon; const char *label; const screen_t *screen; } tiles[] = {
     {ICON_RECENT, "Recent", &recent_screen}, {ICON_BOOKS, "Books", &books_screen},
+    {ICON_WIFI, "Upload", NULL},
     {ICON_STATS, "Stats", &stats_screen}, {ICON_SETTINGS, "Settings", &settings_screen},
 };
 static unsigned home_cursor;
@@ -24,7 +25,7 @@ static void draw_last_book(const colors_t *c) {
         gfx_fill(4, 16, LCD_W - 8, 25, c->select);
         gfx_box(4, 16, LCD_W - 8, 25, c->ink);
     }
-    draw_fitted(LIST_LEFT, 19, title, 180, c->ink);
+    draw_rolling(LIST_LEFT, 19, title, 180, c->ink);
     draw_right(LIST_RIGHT, 19, percent, c->ink);
     if (stat) draw_bar(LIST_LEFT, 33, LIST_RIGHT - LIST_LEFT, 4, stat->permille, on_book ? c->paper : c->select, c);
 }
@@ -38,8 +39,8 @@ static void home_draw(const colors_t *c) {
     }
     if (has_book()) draw_last_book(c);
     else gfx_text(LIST_LEFT, 22, "Welcome! Open Books to begin.", c->ink, 100);
-    for (unsigned i = 0; i < COUNT(tiles); i++)
-        draw_button(6 + i * 58, 44, 54, 66, tiles[i].icon, 3, tiles[i].label, NULL, !on_book && i == home_cursor, c);
+    for (unsigned i = 0; i < COUNT(tiles); i++)                 // the last name is the longest
+        draw_button(4 + i * 45, 44, i == COUNT(tiles) - 1 ? 52 : 43, 66, tiles[i].icon, 3, tiles[i].label, NULL, !on_book && i == home_cursor, c);
     draw_hint(on_book ? "Enter read  Down menu" : has_book() ? "Enter open  Up last book" : "Left/Right move  Enter open", c);
 }
 
@@ -55,7 +56,9 @@ static void home_key(hal_key_t key) {
     if (key.code == KEY_UP) on_book = has_book();
     if (key.code == KEY_DOWN) on_book = false;
     if (key_step(key) && !on_book) home_cursor = (home_cursor + COUNT(tiles) + key_step(key)) % COUNT(tiles);
-    if (key.code == KEY_ENTER && !on_book) ui_open(tiles[home_cursor].screen);
+    const bool open = key.code == KEY_ENTER && !on_book;
+    if (key.ch == 'w' || (open && tiles[home_cursor].icon == ICON_WIFI)) return share_open();
+    if (open) ui_open(tiles[home_cursor].screen);
     else if (key.code == KEY_ENTER || (key.ch == ' ' && has_book())) read_last();
 }
 
@@ -100,7 +103,7 @@ static void recent_draw(const colors_t *c) {
         book_title(title, book->path);
         // The cover is cut to the row: 26 x 32 of its 38 lines.
         draw_cover(LIST_LEFT, y, TILE_W, 32, recent.covers[i], title, c);
-        draw_fitted(40, y + 1, title, 154, c->ink);
+        (selected ? draw_rolling : draw_fitted)(40, y + 1, title, 154, c->ink);
         percent_text(text, book->permille);
         draw_right(LIST_RIGHT, y + 1, text, c->ink);
         time_text(text, book->seconds);

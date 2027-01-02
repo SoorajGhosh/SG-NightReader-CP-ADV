@@ -2,6 +2,31 @@
 
 Newest first. Every update raises the last number; the maintainer decides on major and minor versions.
 
+## 1.2.0 - 2 January 2027
+
+**Added**
+- Books over Wi-Fi (W on the home screen, or Books > Upload): a web page to add EPUBs, one by one or as whole folders,
+  from a phone or computer. It shows a QR code and a 6-digit code, and joins your Wi-Fi or makes its own.
+- On that page: make, rename and move folders, move books, and delete empty folders. Loose books with the same name
+  and a number are offered as a series, to put in one folder or in the one that is there already.
+- It has its own icon, Upload, on the home screen. The address and the code stand out in bold on bright boxes, the code twice as big.
+- Titles that are too long roll to their end and back: the selected book in lists, the grid and Recent, and the last
+  book on the home screen.
+- Your own order for a series (O in a folder, or Tab > Change order): pick up a book, move it, put it down. Tab sorts
+  by name again. It survives moving or renaming the folder on the Cardputer.
+- While typing, Aa and the Esc key give `~`.
+
+**Changed**
+- The README's overview shows the new screens.
+- Books > Tips made room for Upload. The tips are still in Books > Main folder.
+- The app grew from 488 KB to 1.1 MB: nearly all of it is the chip maker's Wi-Fi software. The page takes 13 KB.
+
+**Upgrading from 1.1.1:** everything is kept.
+**Tested:** in the simulator with the real server, in a browser at computer and phone size: adding, series, folders,
+wrong codes, forbidden names, a full card, cut connections, and stopping during an upload; 60,000 random keys.
+On the emulated chip, two uploads at once with memory set aside for Wi-Fi: 114 KB stayed free, and 158 KB while reading.
+**On the device:** works on the maintainer's Cardputer ADV. Only the name Upload and the bold text on that screen came after that build.
+
 ## 1.1.1 - 27 December 2026
 
 **Added**

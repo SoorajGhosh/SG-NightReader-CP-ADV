@@ -1,0 +1,13 @@
+{
+  "name": "sg-nightreader-web",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "The page that the Cardputer serves for adding books over Wi-Fi",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/pack.js"
+  },
+  "dependencies": { "preact": "11.3.0" },
+  "devDependencies": { "sass": "1.109.0", "typescript": "7.1.2", "vite": "8.4.6" }
+}

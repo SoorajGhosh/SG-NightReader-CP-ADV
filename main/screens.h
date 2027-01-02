@@ -21,6 +21,7 @@ typedef struct {
     void (*draw)(const colors_t *c);
     void (*key)(hal_key_t key);
     void (*idle)(void);             // no key for a second
+    void (*tick)(void);             // every turn of the main loop, also with the screen off
     bool own_sound;                 // `key` plays the key sound itself
 } screen_t;
 
@@ -28,11 +29,13 @@ extern const screen_t home_screen, recent_screen;                       // ui_ho
 extern const screen_t stats_screen, series_screen, book_stats_screen;   // ui_stats.c
 extern const screen_t welcome_screen, books_screen, categories_screen, tips_screen;     // ui_books.c
 extern const screen_t browse_screen, edit_screen, move_screen, picker_screen;           // ui_browse.c
+extern const screen_t order_screen;                                     // ui_order.c
 extern const screen_t settings_screen;                                  // ui_settings.c
 extern const screen_t theme_screen;                                     // ui_theme.c; its pictures: ui_pictures.c
 extern const screen_t sound_screen;                                     // ui_sound.c
 extern const screen_t files_screen;                                     // ui_files.c
 extern const screen_t reading_screen, menu_screen, marks_screen;        // ui_reader.c
+extern const screen_t share_screen;                                     // ui_share.c
 extern const screen_t name_screen;                                      // ui_parts.c
 
 typedef struct {
@@ -51,6 +54,7 @@ void ui_home(void);
 const screen_t *ui_screen(void);
 void ui_card_failed(void);
 void ui_toast(const char *text);
+int ui_roll(int y, int hidden);                 // how far the text at `y` has rolled, of `hidden` pixels; -1 = not now
 void ui_busy(const char *text);                 // drawn at once, for work that blocks
 void ui_settings_changed(void);
 void ui_stats_changed(void);
@@ -67,6 +71,8 @@ void ui_click(void);                            // the key sound, if this is a p
 void draw_right(int right, int y, const char *text, uint16_t color);
 void draw_middle(int center, int y, const char *text, uint16_t color);
 void draw_fitted(int x, int y, const char *text, int width, uint16_t color);
+// The same, but a text that is too long rolls to its end and back. One on a screen, or the last one rolls.
+void draw_rolling(int x, int y, const char *text, int width, uint16_t color);
 void draw_header(const char *title, const char *right, const colors_t *c);      // right NULL = battery
 void draw_hint(const char *text, const colors_t *c);
 void draw_row(unsigned row, bool selected, icon_t icon, const char *left, const char *right, const colors_t *c);
@@ -100,6 +106,7 @@ void popup_key(hal_key_t key);
 
 // Asks for a folder name. `done` runs after this screen has closed.
 void ask_name(const char *title, const char *initial, const char *note, void (*done)(const char *name));
+void ask_password(const char *title, void (*done)(const char *password));       // 8 to 63 characters
 
 // ---- Between the screens ----
 // Picking a file on the card to add to the user's own. `added` gets its name, before the screen closes.
@@ -117,10 +124,15 @@ void card_path(char out[PATH_CAP_MAX], const char *relative);   // "/Books" -> "
 const char *relative_path(const char *path);
 void books_path(char out[PATH_CAP_MAX]);                        // the main books folder
 void folder_moved(const char *from, const char *to);            // absolute; updates every record
+bool is_category(const char *path);
+const char *path_move(const char *from, const char *to);        // also renames; NULL, or what went wrong
+const char *folder_delete(const char *path);                    // only an empty one; the same
+void share_open(void);                                          // books over Wi-Fi
 void browse_open(const char *path, const char *title, bool hide_categories);
 void browse_edit(void);                                         // folders only, Enter edits
 void edit_open(const char *path);
 void move_open(const char *path, bool to_category);
+void order_open(const char *path, unsigned cursor);             // the user's own order of a folder
 void picker_open(void);
 void category_ask(void);                                        // names and adds a category
 void books_chosen(const char *path);                            // a new main folder
